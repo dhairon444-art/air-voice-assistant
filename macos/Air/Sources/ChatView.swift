@@ -82,7 +82,7 @@ struct ChatView: View {
                                 .foregroundStyle(.secondary).padding(.top, 30)
                         }
                         ForEach(web.turns) { t in
-                            ChatBubble(turn: t, reader: reader).id(t.id)
+                            ChatBubble(turn: t, reader: reader, streaming: t.id == web.turns.last?.id && [.thinking, .checking, .working, .speaking].contains(web.state)).id(t.id)
                         }
                         if let card = web.confirm { ConfirmCardView(card: card) }
                         if let ch = web.choice { ChoiceCardView(choice: ch) }
@@ -210,6 +210,8 @@ struct MemoryGauge: View {
 struct ChatBubble: View {
     let turn: Turn
     @ObservedObject var reader: ReadAloud
+    /// Still arriving: diagrams and charts wait for their block to finish.
+    var streaming = false
     @EnvironmentObject var prefs: Prefs
     @Environment(\.airTheme) private var theme
     var body: some View {
@@ -220,8 +222,7 @@ struct ChatBubble: View {
             }
         } else {
             VStack(alignment: .leading, spacing: 8) {
-                MarkdownTextView(markdown: turn.text)
-                ForEach(turn.blocks) { DisplayBlockView(block: $0) }
+                ReplyView(markdown: ReplyView.document(turn.text, turn.blocks), final: !streaming)
                 if !turn.sources.isEmpty { SourcesRow(sources: turn.sources) }
                 ForEach(turn.files, id: \.self) { FileRow(url: $0) }
                 HStack(spacing: 10) {

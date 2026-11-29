@@ -80,20 +80,36 @@ SPOKEN_STYLE = (
     "personality sets your length and tone."
 )
 CHAT_STYLE = (
-    "CHAT FORMAT: this is typed chat, read on screen. Use Markdown when it helps the reader: short paragraphs, "
-    "bullet or numbered lists for options and steps, **bold** for key terms, a short ### heading for longer answers, "
-    "and a Markdown table for comparisons. Simple questions get a plain one- or two-sentence answer. No emojis."
+    "CHAT FORMAT: this is typed chat, read on screen. Use whatever format shows the answer best, freely: short "
+    "paragraphs, lists, **bold** key terms, ### headings for longer answers, tables for comparisons, - [ ] task lists "
+    "for plans, > [!TIP] / > [!WARNING] / > [!SUMMARY] callouts, ```mermaid diagrams for processes, timelines and "
+    "concept maps, ```chart for numbers, ```cards for quick facts, $maths$, and ```lang code. Small talk stays plain. "
+    "No emojis."
 )
 DISPLAY_RULES = (
-    "SCREEN: the user also sees your reply under the orb. Your default is plain conversation, with no blocks. "
-    "Use a block ONLY when the content genuinely reads better that way: comparing 3 or more items on several "
-    "attributes, a process of 4 or more steps, a timeline, a hierarchy, a set of numbers, links to sources, or when "
-    "the user asks for a table, diagram or links. Never for casual chat, short answers, opinions or a single fact. "
-    "When you do, put it in ONE fenced block that is shown on screen "
-    "and never spoken: ```table with a Markdown table, ```mermaid with a Mermaid diagram (flowchart TD, timeline, "
-    "mindmap), ```links with a Markdown list of [title](url) links (only real links from tools), or ```code. "
-    "Outside the block, speak a short natural summary and say it's on screen, for example: 'I've put a comparison "
-    "table on screen: the iPhone wins on video, the Pixel on battery.' Never read the block aloud."
+    "SCREEN: the user also sees your reply on screen. When a format expresses the answer or data better than speech, "
+    "use it freely, in fenced blocks that are shown and never spoken: ```table (a Markdown table) for comparisons, "
+    "```mermaid (flowchart TD, sequenceDiagram, timeline, mindmap, gantt, pie) for processes, timelines and concepts, "
+    "```chart for numbers, ```cards for quick facts, ```links for real links from tools, ```math or ```code. Casual "
+    "chat, opinions and single facts stay plain speech. Outside the blocks, speak a one or two sentence summary and say "
+    "it's on screen ('I've put a comparison table on screen: the Pixel wins on battery'). Never read a block aloud."
+)
+
+# The thinker writes the richer answers: the full format guide lives in its (cached) system prompt.
+FORMAT_GUIDE = (
+    "FORMATS (choose the best per answer; several in one answer is fine): comparisons -> a Markdown table "
+    "(| A | B |, a header row, then |---|---|); steps or a process -> a numbered list or ```mermaid flowchart TD; "
+    "a timeline -> ```mermaid timeline; how parts relate -> ```mermaid mindmap or flowchart; a schedule -> ```mermaid "
+    "gantt; shares of a whole -> ```mermaid pie or a pie chart; numbers over time or by category -> ```chart; quick "
+    "facts or options side by side -> ```cards; a plan -> - [ ] task list; caveats -> > [!WARNING]; the bottom line -> "
+    "> [!SUMMARY]; long extras -> <details><summary>Title</summary> ... </details>; maths -> $x^2$ inline or $$...$$; "
+    "code -> ```python and so on. "
+    "MERMAID: start with the diagram type; node ids are plain words (A, B, step1); put labels with brackets, commas, "
+    "colons or quotes in double quotes: A[\"Start (now)\"]; arrows --> with optional |label|; no styling lines. "
+    "CHART is JSON: {\"type\": \"bar\"|\"line\"|\"pie\"|\"scatter\", \"title\": \"...\", \"labels\": [...], "
+    "\"series\": {\"Name\": [numbers...]}, \"xLabel\": \"...\", \"yLabel\": \"...\"}. CARDS is JSON: "
+    "[{\"title\": \"...\", \"items\": {\"Key\": \"value\"}, \"best\": true}] (best marks the recommended one). "
+    "Only real numbers and facts; never invent data to fill a chart."
 )
 
 # Applies to every personality (the personality text comes first, this follows it).
@@ -179,7 +195,22 @@ THINK_OPEN = ("<think>", "<|channel>thought")
 THINK_CLOSE = ("</think>", "<channel|>")
 
 
-DISPLAY_KINDS = ("table", "mermaid", "links", "code", "markdown")
+DISPLAY_KINDS = ("table", "mermaid", "links", "code", "markdown", "chart", "cards", "kv", "math")
+
+
+def fix_mermaid(src: str) -> str:
+    """Common slips that stop Mermaid from drawing: labels with brackets, commas, colons or quotes inside
+    [...] / (...) / {...} get quoted; smart quotes and stray backticks go."""
+    s = src.replace("\u201c", '"').replace("\u201d", '"').replace("\u2018", "'").replace("\u2019", "'").replace("`", "")
+    if not re.match(r"\s*(flowchart|graph)\b", s):
+        return s
+
+    def q(m: re.Match) -> str:
+        node, open_, label, close = m.group(1), m.group(2), m.group(3), m.group(4)
+        if label.startswith('"') or not re.search(r"[(),:;#&<>\[\]{}|/]", label):
+            return m.group(0)
+        return f'{node}{open_}"{label.replace(chr(34), chr(39))}"{close}'
+    return re.sub(r"(\b[A-Za-z][\w-]*)(\[|\(|\{)([^\[\](){}\n]*(?:\([^\n]*?\))?[^\[\](){}\n]*)(\]|\)|\})", q, s)
 
 
 def extract_blocks(text: str) -> tuple[str, list[tuple[str, str]]]:
@@ -188,8 +219,7 @@ def extract_blocks(text: str) -> tuple[str, list[tuple[str, str]]]:
     blocks: list[tuple[str, str]] = []
 
     def take(m: re.Match) -> str:
-        kind = (m.group(1) or "markdown").strip().lower()
-        kind = kind if kind in DISPLAY_KINDS else ("code" if kind else "markdown")
+        kind = (m.group(1) or "markdown").strip().lower()   # the fence's own tag (python, chart...) is kept
         blocks.append((kind, m.group(2).strip("\n")))
         return " "
     spoken = re.sub(r"```([a-zA-Z]*)[ \t]*\n?(.*?)```", take, text, flags=re.S)
@@ -710,9 +740,9 @@ def main() -> None:
         n_sys = 0
         while n_sys < len(msgs) and msgs[n_sys]["role"] == "system":
             n_sys += 1
-        if n_sys == 0 or (n_sys == 1 and b["inline"] == inline_tools and args.chat):
+        if n_sys == 0:
             return msgs, tools_
-        sys_ = "\n\n".join(m_["content"] for m_ in msgs[:n_sys])
+        sys_ = "\n\n".join(m_["content"] for m_ in msgs[:n_sys]) + "\n\n" + FORMAT_GUIDE
         if not args.chat:
             # The thinker answers out loud: give the substance in a few spoken sentences (cached with the system).
             sys_ += ("\n\nTHINKER, SPOKEN: you are answering out loud for a harder question. Give the useful substance in "
@@ -1492,16 +1522,19 @@ def main() -> None:
                 elif not tag:
                     kind, body = "markdown", rest
                 elif re.fullmatch(r"[a-z0-9+#-]{1,15}", tag):
-                    kind, body = "code", rest          # ```python and the like
+                    kind, body = tag, rest             # ```python and the like keep their language
                 else:
                     kind, body = "markdown", raw       # no tag: the first line is content
                 body = body.strip("\n")
-                if args.tools and kind in ("code", "markdown") and looks_like_tool_text(body) and parse_tool_calls(body):
+                if args.tools and kind not in ("table", "mermaid", "chart", "cards", "kv", "math", "links") and looks_like_tool_text(body) and parse_tool_calls(body):
                     emit("DISPLAY", "a tool call written in a code block: run, not shown")
                     return
                 # Trivial structure isn't worth the screen: a table needs 2+ data rows, a diagram 3+ links.
                 rows = [ln for ln in body.splitlines() if ln.strip().startswith("|") and not re.fullmatch(r"[|:\-\s]+", ln.strip())]
-                if (kind == "table" and len(rows) < 3) or (kind == "mermaid" and len(re.findall(r"--|==", body)) < 3):
+                if kind == "mermaid":
+                    body = fix_mermaid(body)
+                if (kind == "table" and len(rows) < 3) or (kind == "mermaid" and len(re.findall(r"--|==|->>|-->>", body)) < 2
+                                                           and not re.match(r"\s*(timeline|mindmap|pie|gantt|quadrantChart)", body)):
                     emit("DISPLAY", f"dropped a trivial {kind}")
                     return
                 if body.strip():
@@ -2177,7 +2210,7 @@ def main() -> None:
                 if said or shown:
                     md = ""
                     for kind_, body_ in shown:
-                        md += ("\n\n" + body_) if kind_ in ("table", "links", "markdown") else f"\n\n```{'mermaid' if kind_ == 'mermaid' else ''}\n{body_}\n```"
+                        md += ("\n\n" + body_) if kind_ in ("table", "links", "markdown") else f"\n\n```{'' if kind_ == 'code' else kind_}\n{body_}\n```"
                     recorder.add_segment((first_audio or time.monotonic()) - recorder.start_mono, "Aria",
                                          said + (" [interrupted]" if interrupted else "") + md)
                 if interrupted and messages and messages[-1]["role"] == "user":

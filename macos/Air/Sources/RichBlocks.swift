@@ -12,15 +12,9 @@ struct DisplayBlock: Identifiable, Equatable {
 struct DisplayBlockView: View {
     let block: DisplayBlock
     var body: some View {
-        Group {
-            switch block.kind {
-            case "table": MarkdownTableView(markdown: block.body)
-            case "mermaid": MermaidBlock(source: block.body)
-            case "code": CodeBlockView(code: block.body)
-            default: MarkdownTextView(markdown: block.body)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        // The shared offline renderer: tables, diagrams, charts, cards, maths and code look the same everywhere.
+        ReplyView(markdown: ReplyView.document("", [block]))
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
