@@ -619,7 +619,7 @@
    "licence": "MIT",
    "size_mb": 646,
    "accent": "American",
-   "verified": false
+   "verified": true
   },
   {
    "id": "melo:EN-BR",
@@ -628,7 +628,7 @@
    "licence": "MIT",
    "size_mb": 646,
    "accent": "British",
-   "verified": false
+   "verified": true
   },
   {
    "id": "melo:EN_INDIA",
@@ -637,7 +637,7 @@
    "licence": "MIT",
    "size_mb": 646,
    "accent": "Indian",
-   "verified": false
+   "verified": true
   },
   {
    "id": "melo:EN-AU",
@@ -646,7 +646,7 @@
    "licence": "MIT",
    "size_mb": 646,
    "accent": "Australian",
-   "verified": false
+   "verified": true
   },
   {
    "id": "soprano",

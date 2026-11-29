@@ -96,6 +96,12 @@ class PackVoices:
         gc.collect()
         mx.clear_cache()
 
+    @staticmethod
+    def _moss_tokenizer() -> str:
+        """The MLX copy of MOSS's audio tokenizer in the local cache (its config names the upstream repo)."""
+        from huggingface_hub import snapshot_download
+        return snapshot_download("mlx-community/MOSS-Audio-Tokenizer-Nano", local_files_only=True)
+
     # ---- speech ----
     def generate(self, voice: str, text: str, speed: float = 1.0) -> Iterator[np.ndarray]:
         """Float32 audio at 24 kHz for one sentence."""
@@ -108,7 +114,7 @@ class PackVoices:
         elif p == "soprano":
             it = m.generate(text)
         else:
-            it = m.generate(text, ref_audio=str(self.dir / f"{arg}.wav"))
+            it = m.generate(text, ref_audio=str(self.dir / f"{arg}.wav"), audio_tokenizer_source=self._moss_tokenizer())
         for r in it:
             sr = int(getattr(r, "sample_rate", 0) or PACKS[p][1])
             yield _resample(np.array(r.audio, dtype=np.float32).reshape(-1), sr)
