@@ -44,6 +44,9 @@
   tbody tr:hover td { background: #18181d; }
   .mermaid-out { padding: 10px; display: flex; justify-content: center; cursor: zoom-in; }
   .mermaid-out svg { max-width: 100%; height: auto; }
+  .mermaid-out svg .lineWrapper line, .mermaid-out svg line[class*="timeline"], .mermaid-out svg .timeline-node line,
+  .mermaid-out svg path.lineWrapper, .mermaid-out svg g.lineWrapper line { stroke: #8b8b96 !important; }
+  .mermaid-out svg marker path, .mermaid-out svg #arrowhead path { fill: #8b8b96 !important; stroke: #8b8b96 !important; }
   .chart-out { padding: 10px 12px; cursor: zoom-in; position: relative; height: 240px; }
   .wait { padding: 14px; color: var(--faint); font-size: 12px; display: flex; align-items: center; gap: 8px; }
   .wait::before { content: ""; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--faint); border-top-color: transparent; animation: spin .8s linear infinite; }
@@ -83,7 +86,7 @@
   const CALLOUT = { NOTE: ["Note", "var(--note)"], TIP: ["Tip", "var(--tip)"], WARNING: ["Warning", "var(--warn)"], CAUTION: ["Caution", "var(--danger)"],
                     IMPORTANT: ["Important", "var(--summary)"], SUMMARY: ["Summary", "var(--summary)"] };
   mermaid.initialize({ startOnLoad: false, theme: "dark", securityLevel: "strict", fontFamily: "-apple-system, sans-serif",
-                       themeVariables: { background: "transparent", primaryColor: "#1e1b33", primaryTextColor: "#ececf1", lineColor: "#8b8b96", fontSize: "13px" } });
+                       themeVariables: {"background": "transparent", "primaryColor": "#1e1b33", "primaryTextColor": "#ececf1", "lineColor": "#8b8b96", "fontSize": "13px", "cScale0": "#38bdf8", "cScaleLabel0": "#0b0b0d", "cScaleInv0": "#38bdf8", "cScale1": "#34d399", "cScaleLabel1": "#0b0b0d", "cScaleInv1": "#34d399", "cScale2": "#fbbf24", "cScaleLabel2": "#0b0b0d", "cScaleInv2": "#fbbf24", "cScale3": "#a78bfa", "cScaleLabel3": "#0b0b0d", "cScaleInv3": "#a78bfa", "cScale4": "#fb7185", "cScaleLabel4": "#0b0b0d", "cScaleInv4": "#fb7185", "cScale5": "#f472b6", "cScaleLabel5": "#0b0b0d", "cScaleInv5": "#f472b6", "cScale6": "#38bdf8", "cScaleLabel6": "#0b0b0d", "cScaleInv6": "#38bdf8", "cScale7": "#34d399", "cScaleLabel7": "#0b0b0d", "cScaleInv7": "#34d399", "cScale8": "#fbbf24", "cScaleLabel8": "#0b0b0d", "cScaleInv8": "#fbbf24", "cScale9": "#a78bfa", "cScaleLabel9": "#0b0b0d", "cScaleInv9": "#a78bfa", "cScale10": "#fb7185", "cScaleLabel10": "#0b0b0d", "cScaleInv10": "#fb7185", "cScale11": "#f472b6", "cScaleLabel11": "#0b0b0d", "cScaleInv11": "#f472b6", "pie1": "#38bdf8", "pie2": "#34d399", "pie3": "#fbbf24", "pie4": "#a78bfa", "pie5": "#fb7185", "pie6": "#f472b6", "pie7": "#38bdf8", "pie8": "#34d399", "pie9": "#fbbf24", "pie10": "#a78bfa", "pie11": "#fb7185", "pie12": "#f472b6", "pieTitleTextColor": "#ececf1", "pieLegendTextColor": "#d8d8de", "pieStrokeColor": "#000", "pieSectionTextColor": "#0b0b0d", "pieOuterStrokeColor": "#26262b", "sectionBkgColor": "#1e1b33", "altSectionBkgColor": "#141417", "taskBkgColor": "#38bdf8", "taskTextColor": "#0b0b0d", "taskBorderColor": "#38bdf8", "activeTaskBkgColor": "#34d399", "activeTaskBorderColor": "#34d399", "doneTaskBkgColor": "#a78bfa", "doneTaskBorderColor": "#a78bfa", "critBkgColor": "#fb7185", "critBorderColor": "#fb7185", "gridColor": "#26262b", "todayLineColor": "#fbbf24", "titleColor": "#ececf1"} });
   Chart.defaults.color = "#b4b4bd"; Chart.defaults.borderColor = "#26262b"; Chart.defaults.font.family = "-apple-system, sans-serif";
   const PALETTE = ["#38bdf8", "#34d399", "#fbbf24", "#a78bfa", "#fb7185", "#f472b6", "#60a5fa", "#f97316"];
 
