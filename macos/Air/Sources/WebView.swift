@@ -708,6 +708,13 @@ final class WebController: NSObject, ObservableObject, WKUIDelegate, WKNavigatio
         case "listening": state = .listening; turns = [you1, aria1]; micLevel = 0.05
         case "hearing": state = .hearing; turns = [you1, aria1, Turn(speaker: .you, text: "Okay, and what about the pyramids")]; micLevel = 0.18
         case "thinking": state = .thinking; turns = [you1]
+        case "day":
+            state = .listening
+            habits = [HabitInfo(["id": "run", "name": "Run", "per_week": 3, "today": true, "streak": 2, "week": [true, false, true, false, false, false, false]]),
+                      HabitInfo(["id": "read", "name": "Read 20 minutes", "per_week": 7, "today": false, "streak": 5, "week": [true, true, true, false, false, false, false]])]
+            autoFiled = [PlanItem(["id": 1, "kind": "task", "text": "Call the dentist", "destination": "Reminders", "ok": true])]
+            canUndo = true
+            receipt = "Noted for your journal: tired but hopeful"
         case "research":
             state = .checking; activeTool = "research"
             turns = [Turn(speaker: .you, text: "Research whether the Great Wall is visible from space."),

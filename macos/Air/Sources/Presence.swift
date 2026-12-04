@@ -85,7 +85,7 @@ struct PresenceView: View {
     // MARK: dot sphere: a turning globe of dots that ripples with the voice
     private func drawDots(_ ctx: inout GraphicsContext, _ s: CGSize, _ t: Double, _ a: Double, _ ink: Color) {
         let c = CGPoint(x: s.width / 2, y: s.height / 2), R = min(s.width, s.height) * 0.42
-        let n = compact ? 140 : 420
+        let n = Int(min(compact ? 160 : 420, max(70, R * R * 0.09)))
         let rot = reduceMotion ? 0.3 : t * (thinking ? 1.2 : 0.3)
         let cs = cos(rot), sn = sin(rot), tilt = 0.35
         for i in 0..<n {
@@ -96,7 +96,7 @@ struct PresenceView: View {
             let ripple = a * 0.08 * sin(y * 9 - t * 6)
             let rr = R * (1 + ripple)
             let d = (z2 + 1) / 2
-            let dot = (compact ? 0.8 : 1.1) + d * (compact ? 1.4 : 2.2)
+            let dot = max(0.6, R * (0.012 + d * 0.022))
             let p = CGPoint(x: c.x + x * rr, y: c.y + y2 * rr)
             ctx.fill(Path(ellipseIn: CGRect(x: p.x - dot, y: p.y - dot, width: dot * 2, height: dot * 2)),
                      with: .color(ink.opacity(0.15 + d * 0.8)))
