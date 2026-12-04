@@ -1601,6 +1601,7 @@ def main() -> None:
                     shown.append((kind, body))
                     event(t="display", kind=kind, body=body[:20000])
                     trace("display", f"{kind} shown on screen ({len(body)} characters)")
+                    emit("DISPLAY", f"shown {kind} ({len(body)} characters)")
 
             def say_line(line: str) -> None:
                 """A fixed line from the app's own logic (not the model): shown in Chat, spoken in voice."""
@@ -2228,10 +2229,14 @@ def main() -> None:
                         # ("Pause the music."), gets one nudge to act; questions and refusals don't.
                         echo_ = (not acted and reply_text and len(reply_text.split()) <= 20 and "?" not in reply_text
                                  and not refusal_phrase(reply_text))
-                        if act_req["on"] and not used_tool and (guard.get("plan") or announces_plan(reply_text) or echo_):
+                        # A reply that shows something on screen (a table, diagram, chart) is the answer, not a promise.
+                        on_screen_ = bool(shown) or "```" in (reply_text or "")
+                        if act_req["on"] and not used_tool and not on_screen_ and (guard.get("plan") or announces_plan(reply_text) or echo_):
                             if not plan_nudged:
                                 plan_nudged = True
                                 emit("TOOLCALL", f"nudge: announced instead of acting: {reply_text[:120]!r}")
+                                if os.environ.get("AIR_DEBUG_GEN") == "1":
+                                    emit("GEN", f"nudged reply (len {len(reply_text)}, shown {len(shown)}): {reply_text[-300:]!r}")
                                 trace("act", "Described the action instead of doing it: asked to act now")
                                 messages.append({"role": "assistant", "content": reply_text})
                                 messages.append({"role": "user", "content": ACT_NUDGE})

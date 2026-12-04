@@ -425,8 +425,14 @@ _DOING = re.compile(r"^\W*(opening|searching|launching|pausing|playing|adding|cr
                     r"pulling up|fetching|saving|exporting|switching|starting|running|sending|muting|unmuting|skipping)\b", re.I)
 
 
+_ON_SCREEN = re.compile(r"\b(on|to) (the |your )?screen\b", re.I)
+
+
 def announces_plan(text: str) -> bool:
-    """The reply describes an action it is about to take, or is 'doing' (and so should have called a tool)."""
+    """The reply describes an action it is about to take, or is 'doing' (and so should have called a tool).
+    'I've put a table on screen' is not one: the table is a display block in the same reply."""
+    if _ON_SCREEN.search(text or ""):
+        return False
     return bool(_ANNOUNCE.search(text or "") or _DOING.search(text or ""))
 
 
@@ -581,7 +587,9 @@ _CLAIM2 = re.compile(
 
 
 def claims_action(text: str) -> bool:
-    """The reply says something was done (past tense)."""
+    """The reply says something was done (past tense). Showing something on screen is not an action."""
+    if _ON_SCREEN.search(text or ""):
+        return False
     return bool(_CLAIM.search(text or "") or _CLAIM2.search((text or "").strip()))
 
 
