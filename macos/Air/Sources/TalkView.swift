@@ -112,26 +112,24 @@ struct TalkColumn: View {
     @EnvironmentObject var model: ModelProcess
 
     var body: some View {
+        // Home: the presence large and centred. Once the conversation has lines it docks into the bar.
+        let docked = !web.turnsFor("").isEmpty
         VStack(spacing: 0) {
-            TalkTopBar()
-                .padding(.horizontal, 20)
-                .padding(.top, 10)
-                .padding(.bottom, 6)
             if let err = web.error {
                 Banner(symbol: "exclamationmark.triangle.fill", tint: .orange, text: err) { web.error = nil }
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, 20).padding(.top, 52)
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
-            Spacer(minLength: 8)
-            StateHero()
-            Spacer(minLength: 8)
-            CaptionsView()
-                .frame(maxHeight: .infinity)
-            if web.live {
-                TypeBox()
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 8)
+            if docked {
+                StatusExtras().padding(.top, web.error == nil ? 52 : 8)
+                CaptionsView()
+                    .frame(maxHeight: .infinity)
+            } else {
+                Spacer(minLength: 40)
+                JunoHome()
+                Spacer(minLength: 20)
             }
+            JunoReceipt().padding(.horizontal, 20).padding(.bottom, 8)
             if let ch = web.choice {
                 ChoiceCardView(choice: ch)
                     .padding(.horizontal, 20)
@@ -144,11 +142,9 @@ struct TalkColumn: View {
                     .padding(.bottom, 8)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
-            ControlBar()
-                .padding(.horizontal, 20)
-                .padding(.vertical, 14)
-                .surface(.bar)
+            JunoControlBar(docked: docked)
         }
+        .animation(.snappy(duration: 0.35), value: docked)
         .animation(.snappy(duration: 0.25), value: web.confirm)
         .animation(.snappy(duration: 0.25), value: web.error)
     }

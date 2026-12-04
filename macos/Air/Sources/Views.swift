@@ -2,11 +2,12 @@ import AppKit
 import SwiftUI
 
 enum Tab: String, CaseIterable, Identifiable {
-    case talk = "Talk", chat = "Chat", history = "History", journal = "Journal"
+    case talk = "Talk", day = "Day", chat = "Chat", history = "History", journal = "Journal"
     var id: String { rawValue }
     var symbol: String {
         switch self {
         case .talk: return "waveform"
+        case .day: return "checklist"
         case .chat: return "text.bubble"
         case .history: return "clock.arrow.circlepath"
         case .journal: return "book.closed"
@@ -28,43 +29,34 @@ struct ContentView: View {
     @EnvironmentObject var ui: UIState
 
     var body: some View {
-        ZStack {
+        HStack(spacing: 0) {
+            IconRail()
             Group {
                 switch ui.tab {
                 case .talk: talkView
+                case .day: DayView()
                 case .chat: chatView
                 case .history: HistoryView()
                 case .journal: JournalView()
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .ignoresSafeArea(.container, edges: .top)
         .frame(minWidth: 640, minHeight: 560)
-        .surface(.background)
+        .background(Mono.bg)
+        .foregroundStyle(Mono.text)
+        .tint(Mono.text)
         .toolbar {
-            ToolbarItem(placement: .principal) {
-                Picker("View", selection: $ui.tab) {
-                    ForEach(Tab.allCases) { t in Label(t.rawValue, systemImage: t.symbol).tag(t) }
-                }
-                .pickerStyle(.segmented)
-                .labelStyle(.titleOnly)
-                .fixedSize()
-                .help("Talk (⌘1), History (⌘2), Personalities (⌘3)")
-            }
             ToolbarItem(placement: .primaryAction) {
                 HStack(spacing: 10) {
-                    LiveToggle()
-                    Button { AppActions.showAssistant() } label: { Image(systemName: "checklist") }
-                        .help("Assistant mode (⇧⌘A)")
-                        .accessibilityLabel("Assistant mode")
                     if ui.tab == .talk {
                         Toggle(isOn: $prefs.showThinking) { Image(systemName: "sidebar.right") }
                             .toggleStyle(.button)
-                            .help(prefs.showThinking ? "Hide thinking (⌥⌘T)" : "Show thinking: Aria's reasoning and activity (⌥⌘T)")
+                            .help(prefs.showThinking ? "Hide thinking (⌥⌘T)" : "Show thinking: reasoning and activity (⌥⌘T)")
                             .accessibilityLabel("Show thinking")
                     }
-                    Button { AppActions.openSettings(.general) } label: { Image(systemName: "gearshape") }
-                        .help("Settings (⌘,)")
-                        .accessibilityLabel("Settings")
+                    DayPill { ui.tab = .day }
                 }
             }
         }

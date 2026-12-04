@@ -553,6 +553,8 @@ struct TaskRow: View {
 /// Full view: columns by status or by area; drag a card onto a status column to reschedule it
 /// (or onto an area to retag it); a week strip on top.
 struct TaskBoard: View {
+    /// Inside the Day panel (no Done button).
+    var embedded = false
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var store = AssistantStore.shared
     @State private var byArea = false
@@ -567,7 +569,7 @@ struct TaskBoard: View {
                     .pickerStyle(.segmented).labelsHidden().fixedSize()
                 Spacer()
                 Button { Task { await store.reload() } } label: { Image(systemName: "arrow.clockwise") }.help("Refresh")
-                Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+                if !embedded { Button("Done") { dismiss() }.keyboardShortcut(.cancelAction) }
             }
             WeekStrip(tasks: store.tasks)
             ScrollView(.horizontal) {

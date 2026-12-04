@@ -161,6 +161,22 @@ final class WebController: NSObject, ObservableObject, WKUIDelegate, WKNavigatio
     @Published var filePlan: [PlanItem]?
     @Published private(set) var filePlanSummary = ""
     @Published private(set) var filed: [PlanItem] = []
+    /// The engine's day snapshot: habits (streak, this week), feelings noted, items filed today.
+    @Published private(set) var habits: [HabitInfo] = []
+    @Published private(set) var dayNote: String?
+    /// The last automatic filing, while it can still be undone.
+    @Published private(set) var autoFiled: [PlanItem] = []
+    @Published private(set) var canUndo = false
+    /// A short receipt ("Noted for your journal", "Tracking: run") shown for a few seconds.
+    @Published private(set) var receipt: String?
+    func undoFiling() { sendToEngine(["type": "undo_file"]); canUndo = false }
+    private var pendingFinalise = false
+    /// Wrap-up: write the day's summary into the journal note (now, or as soon as a conversation opens).
+    func finaliseDay() { if live { sendToEngine(["type": "day_finalise"]) } else { pendingFinalise = true } }
+    private func showReceipt(_ t: String) {
+        receipt = t
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in if self?.receipt == t { self?.receipt = nil } }
+    }
     var onAssistantMode: (() -> Void)?
     var onCheckin: ((String, String) -> Void)?
 
@@ -457,6 +473,7 @@ final class WebController: NSObject, ObservableObject, WKUIDelegate, WKNavigatio
         case "connecting": state = .connecting
         case "live":
             live = true; paused = false; state = .listening
+            if pendingFinalise { pendingFinalise = false; DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.finaliseDay() } }
             if let t = autoSay, !t.isEmpty {
                 autoSay = ""
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.say(t) }
@@ -544,7 +561,32 @@ final class WebController: NSObject, ObservableObject, WKUIDelegate, WKNavigatio
             }
         case "file_done":
             filePlan = nil
-            filed += ((e["filed"] as? [[String: Any]]) ?? []).map(PlanItem.init)
+            let items = ((e["filed"] as? [[String: Any]]) ?? []).map(PlanItem.init)
+            filed += items
+            if (e["auto"] as? Bool) == true {
+                autoFiled = items.filter { $0.ok == true }
+                canUndo = (e["undo"] as? Bool) ?? false
+                let stamp = autoFiled
+                DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in
+                    if self?.autoFiled == stamp { self?.canUndo = false }
+                }
+            }
+            NotificationCenter.default.post(name: .airFiled, object: nil)
+        case "day":
+            habits = ((e["habits"] as? [[String: Any]]) ?? []).map(HabitInfo.init)
+            dayNote = e["note"] as? String
+        case "noted":
+            showReceipt((e["text"] as? String) ?? "Noted for your journal")
+        case "habit":
+            let n = (e["name"] as? String) ?? ""
+            switch e["action"] as? String {
+            case "add": showReceipt("Tracking: \(n)")
+            case "stop": showReceipt("Stopped tracking: \(n)")
+            default: showReceipt("Done today: \(n)")
+            }
+        case "undone":
+            autoFiled = []; canUndo = false
+            showReceipt("Undone: removed \((e["count"] as? Int) ?? 0) item(s)")
             NotificationCenter.default.post(name: .airFiled, object: nil)
         case "checkin":
             if let k = e["kind"] as? String, let t = e["time"] as? String { onCheckin?(k, t) }
@@ -750,6 +792,24 @@ extension Notification.Name {
 }
 
 /// One item of a filing plan: a task, event, idea, note or person, with where it goes.
+struct HabitInfo: Identifiable, Equatable {
+    let id: String
+    let name: String
+    let perWeek: Int
+    let today: Bool
+    let streak: Int
+    /// Monday to Sunday of this week: done or not.
+    let week: [Bool]
+    init(_ d: [String: Any]) {
+        id = (d["id"] as? String) ?? ((d["name"] as? String) ?? UUID().uuidString)
+        name = (d["name"] as? String) ?? ""
+        perWeek = (d["per_week"] as? Int) ?? 7
+        today = (d["today"] as? Bool) ?? false
+        streak = (d["streak"] as? Int) ?? 0
+        week = ((d["week"] as? [Any]) ?? []).map { v in if let b = v as? Bool { return b }; return ((v as? Int) ?? 0) > 0 }
+    }
+}
+
 struct PlanItem: Identifiable, Equatable {
     var id: Int
     var kind: String

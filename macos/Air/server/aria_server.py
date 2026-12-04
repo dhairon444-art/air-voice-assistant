@@ -2392,6 +2392,7 @@ def main() -> None:
         trace("personality", f"Personality: {personality or 'Custom'}")
         await ws.send_bytes(b"\x00")
         event(t="note", path=str(recorder.path), resumed=recorder.prior is not None)
+        event(t="day", **day_box.snapshot())   # habits and today's filed items for the Day panel
         set_state("listening")
         send_task = asyncio.create_task(sender())
         save_task = asyncio.create_task(autosave())

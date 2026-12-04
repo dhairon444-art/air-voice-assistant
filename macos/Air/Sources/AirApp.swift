@@ -44,6 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         AssistantStore.shared.onCheckinDue = { [weak self] kind in
             self?.showAssistant(start: false)
             AssistantStore.shared.briefShown = kind
+            if kind == "wrapup" { self?.web.finaliseDay() }
             Task { await AssistantStore.shared.reload() }
         }
         AssistantStore.shared.startCheckins()
@@ -191,7 +192,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         engineSubs.append(web.$engineReady.removeDuplicates().sink { [weak self] ready in
             guard let self, ready, self.pendingAssistantStart else { return }
             self.pendingAssistantStart = false
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.web.switchMode("assistant") }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { if !self.web.live { self.web.start() } }
         })
         engineSubs.append(prefs.$personality.removeDuplicates().dropFirst().sink { [weak self] _ in
             guard let self else { return }
@@ -281,7 +282,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// Assistant mode in its own window (gold orb, tasks, filing). start: begin an assistant conversation,
     /// ending a Talk conversation first if one is live.
+    /// One assistant: the old Assistant window is now the Day panel of the main window.
     func showAssistant(start: Bool) {
+        ui.tab = .day
+        showMain()
+        if model.chatModel != nil {
+            web.stop()
+            model.restart(voice: prefs.voice, persona: prefs.persona, brain: prefs.brain)
+            if start { pendingAssistantStart = true }
+            return
+        }
+        if start && !web.live { web.start() }
+    }
+
+    func legacyAssistantWindow(start: Bool) {
         wakeEngine()
         if assistantWindow == nil {
             let view = AssistantView().airThemed()
@@ -336,12 +350,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private var pendingAssistantStart = false
 
-    @objc func openAssistant() { showAssistant(start: web.live && web.mode != "assistant") }
+    @objc func openAssistant() { showAssistant(start: false) }
 
     @objc func openSettingsMenu() { showSettings(settingsNav.tab) }
     @objc func showTalk() { ui.tab = .talk; showMain() }
     @objc func showHistory() { ui.tab = .history; showMain() }
     @objc func showJournal() { ui.tab = .journal; showMain() }
+    @objc func showDay() { ui.tab = .day; showMain() }
     @objc func toggleTalking() { ui.tab = .talk; showMain(); web.toggle() }
     @objc func togglePause() { web.orbAction() }
     @objc func doneTalking() { web.endTurn() }
@@ -500,7 +515,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(vItem)
         menu.addItem(.separator())
         menu.addItem(withTitle: "Open \(AssistantName.current)", action: #selector(showTalk), keyEquivalent: "").target = self
-        menu.addItem(withTitle: "Assistant Mode", action: #selector(openAssistant), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Day", action: #selector(showDay), keyEquivalent: "").target = self
         menu.addItem(withTitle: "History", action: #selector(showHistory), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Settings…", action: #selector(openSettingsMenu), keyEquivalent: "").target = self
         menu.addItem(.separator())
@@ -591,9 +606,10 @@ struct AirMain {
         let viewItem = NSMenuItem(); main.addItem(viewItem)
         let view = NSMenu(title: "View")
         view.addItem(item("Talk", #selector(AppDelegate.showTalk), "1", target: d))
-        view.addItem(item("History", #selector(AppDelegate.showHistory), "2", target: d))
+        view.addItem(item("Day", #selector(AppDelegate.showDay), "2", target: d))
         view.addItem(item("Journal", #selector(AppDelegate.showJournal), "3", target: d))
-        view.addItem(item("Assistant Mode", #selector(AppDelegate.openAssistant), "a", [.command, .shift], target: d))
+        view.addItem(item("History", #selector(AppDelegate.showHistory), "4", target: d))
+        view.addItem(item("Day and Habits", #selector(AppDelegate.showDay), "a", [.command, .shift], target: d))
         view.addItem(.separator())
         view.addItem(item("Show Thinking", #selector(AppDelegate.toggleThinking), "t", [.command, .option], target: d))
         viewItem.submenu = view
