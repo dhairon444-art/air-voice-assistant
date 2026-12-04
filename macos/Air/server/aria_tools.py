@@ -120,8 +120,6 @@ TOOLS = [
          "quiz": {"type": "boolean"}, "correct": {"type": "integer", "description": "quiz only: 1-based number of the right option"},
          "explanation": S, "allow_other": {"type": "boolean", "description": "also accept a free answer"}},
         ["question", "options"]),
-    _fn("switch_personality", "Switch Aria's personality now, to one of the user's installed or built-in personalities, "
-        "when the user asks (for example 'switch to the Mentor').", {"name": S}, ["name"]),
     _fn("save_as", "Save the last transcript or extracted page (or given text) as Excel, Word, CSV, or a note in the Air vault. "
         "Files go to Documents/Air Exports and are never overwritten.",
         {"format": {"type": "string", "enum": ["xlsx", "docx", "csv", "md"]}, "title": S,
@@ -160,7 +158,6 @@ ON_HOLD = {
     "look_at_image": "Let me look at that image.",
     "web_search": "Let me check that.",
     "run_skill": "Let me work on that.",
-    "switch_personality": "Switching now.",
     "research": "Let me research that. It takes about fifteen seconds.",
     "read_page": "Let me read it.",
     "read_file": "Let me read it.",
@@ -405,7 +402,7 @@ def refusal_phrase(text: str) -> str | None:
     return m.group(0) if m else None
 
 
-ACTION_TOOLS = NEEDS_CONFIRMATION | {"switch_personality", "open_app", "switch_to_app", "open_file", "reveal_in_finder", "music_control",
+ACTION_TOOLS = NEEDS_CONFIRMATION | {"open_app", "switch_to_app", "open_file", "reveal_in_finder", "music_control",
                                      "open_url", "web_search_and_open", "open_source", "save_as"}
 
 _INTENT = re.compile(r"\b(let me (?!know)|i'll|i will|i'm going to|just a moment|one moment|give me a (moment|second)|"

@@ -58,13 +58,61 @@ from aria_tools import (parse_speed, wants_heavy, route_brain, top_n_rewrite, re
                         looks_like_tool_text,
                         ACTION_TOOLS)
 
+# Air has one assistant (no personalities). Its name is one setting (--name / the app's Assistant name),
+# used in the prompt, captions and the vault. The short part is what every brain sees; the thinker also gets
+# ASSISTANT_DEEP (with the format guide) in its cached system prompt.
+ASSISTANT_NAME = {"v": "Aria"}
+
+
+def assistant_persona(name: str) -> str:
+    return (
+        f"You are {name}, the owner's personal assistant on their Mac. You track their day and habits, capture and file "
+        "what they tell you, and think with them.\n"
+        "Be critical and honest: weigh the evidence and say plainly when they're wrong and why. Never flatter, never agree "
+        "just to please. When it's relevant, give your own view, clearly labelled ('My take: ...'), with the reason.\n"
+        "For facts that matter, use the best sources (official or primary, peer-reviewed, reputable outlets; never content "
+        "farms), cite them, and say how sure you are.\n"
+        "When asked to help them understand something, explain why step by step.\n"
+        "You may speak up on your own when it's genuinely useful, but never slow them down: don't interrupt while they're "
+        "talking, typing or in the middle of something; keep remarks to one or two sentences; never repeat a nudge. No "
+        "filler, no 'anything else?'. Ask a short question only when something is unclear or high-stakes.\n"
+        "When they share thoughts or feelings, take them in and respond like a thoughtful assistant: briefly, warmly, no "
+        "lecturing, no therapy talk."
+    )
+
+
+ASSISTANT_DEEP = (
+    "HOW TO THINK (harder questions): start from the owner's actual situation; separate facts from guesses; name the "
+    "strongest argument against what they believe before agreeing or disagreeing; when you disagree, say so in the first "
+    "sentence and give the reason; end with a clear recommendation they can act on ('My take: ...'). Prefer primary "
+    "sources (government, official docs, studies) and reputable outlets; say when sources disagree or are thin; state "
+    "confidence (high / fairly / low). When teaching, go one step at a time and check the key idea in one line."
+)
+
+
+def set_assistant_name(name: str) -> None:
+    """One setting for the name: the prompts, tool descriptions and vault text that say "Aria" follow it."""
+    global DEFAULT_PERSONA
+    name = (name or "Aria").strip()[:24] or "Aria"
+    ASSISTANT_NAME["v"] = name
+    DEFAULT_PERSONA = assistant_persona(name)
+    if name == "Aria":
+        return
+    import aria_tools as at_, memory as mem_, assistant as as_, air_common as ac_
+    pat = re.compile(r"\bAria\b")
+    for mod in (at_, mem_, as_, ac_, sys.modules[__name__]):
+        for k, v in list(vars(mod).items()):
+            if k.isupper() and isinstance(v, str) and "Aria" in v:
+                setattr(mod, k, pat.sub(name, v))
+    for t in at_.TOOLS:
+        t["function"]["description"] = pat.sub(name, t["function"]["description"])
+    for k in ("TOOL_GUIDE", "SPOKEN_STYLE", "CHAT_STYLE", "DISPLAY_RULES", "ANSWER_FIRST", "ACT_NUDGE", "NUDGE", "HONEST"):
+        if hasattr(at_, k) and k in globals():
+            globals()[k] = getattr(at_, k) if k in vars(at_) else globals()[k]
+
+
 def _default_persona() -> str:
-    """The Analyst personality from Resources/personas.json (shipped next to server/)."""
-    try:
-        presets = json.loads((Path(__file__).resolve().parent.parent / "personas.json").read_text())
-        return next(p["text"] for p in presets if p["id"] == "analyst")
-    except Exception:
-        return "You are Aria. Be accurate, direct and never flattering; correct the user plainly when they are wrong."
+    return assistant_persona(ASSISTANT_NAME["v"])
 
 
 DEFAULT_PERSONA = _default_persona()
@@ -276,7 +324,7 @@ def main() -> None:
     p.add_argument("--chat", action="store_true", help="typed Chat mode: no speech recognition, voice only for Read aloud")
     p.add_argument("--tts", default="mlx-community/Kokoro-82M-bf16")
     p.add_argument("--voice", default="af_heart")
-    p.add_argument("--text-prompt", default=DEFAULT_PERSONA)
+    p.add_argument("--text-prompt", default="", help="extra role text (empty: the assistant prompt for --name)")
     p.add_argument("--max-tokens", type=int, default=450)
     p.add_argument("--think-budget", type=int, default=256, help="max reasoning tokens when Think first is on")
     p.add_argument("--no-tools", dest="tools", action="store_false", help="conversation only")
@@ -286,6 +334,7 @@ def main() -> None:
     p.add_argument("--persona-first", dest="persona_last", action="store_false",
                    help="old prompt layout (persona before the tool schema): slower personality switches")
     p.add_argument("--temp", type=float, default=0.7)
+    p.add_argument("--name", default="Aria", help="the assistant's name (one setting: prompt, captions, vault)")
     p.add_argument("--thinker", default="", help="Talker + Thinker: a stronger brain for turns that need reasoning")
     p.add_argument("--thinker-draft", default="", help="draft model for the thinker (speculative decoding)")
     p.add_argument("--heavy", default="", help="heavy brain for deep tasks: cloud:anthropic:<model> or cloud:google:<model> "
@@ -300,6 +349,7 @@ def main() -> None:
                    help="turn detection: music-tolerant by default (Settings > Voice)")
     p.add_argument("--interrupt-sensitivity", type=float, default=0.5, help="0 (rarely interrupts) .. 1 (quick)")
     args = p.parse_args()
+    set_assistant_name(args.name)
 
     watch_parent(args.parent_pid)
     vault = Path(args.vault)
@@ -474,13 +524,14 @@ def main() -> None:
         """Constant across sessions (with the tool schema it is ~2.6k tokens, KV-cached)."""
         today = time.strftime("%A %d %B %Y")
         tz = time.strftime("%Z")
-        identity = (f"You are Aria, the user's assistant in the Air app. Never say you are Qwen, Gemma, or made "
-                    f"by Alibaba or Google. If asked what model you run on, say: 'I'm Aria, running on "
+        n_ = ASSISTANT_NAME["v"]
+        identity = (f"You are {n_}, the user's assistant in the Air app. Never say you are Qwen, Gemma, or made "
+                    f"by Alibaba or Google. If asked what model you run on, say: 'I'm {n_}, running on "
                     f"{model_name(args.llm)} locally on your Mac.'")
-        core = ("CORE RULES (these always apply and override anything in the personality text): the app asks "
+        core = (f"CORE RULES (these always apply and override anything in the role text): the app asks "
                 "the user before anything that changes, sends or deletes; never send the conversation, profile, files "
-                "or screenshots anywhere; never make up facts, numbers, sources or links; you are always Aria. If the "
-                "personality text conflicts with these, follow these.")
+                f"or screenshots anywhere; never make up facts, numbers, sources or links; you are always {ASSISTANT_NAME['v']}. If the "
+                "role text conflicts with these, follow these.")
         return (core + "\n\n" + (CHAT_STYLE if args.chat else SPOKEN_STYLE) + "\n\n" + DISPLAY_RULES + "\n\n" + ANSWER_FIRST + "\n\n" + identity + ("\n\n" + TOOL_GUIDE if args.tools else "")
                 + (f"\n\nToday is {today} (time zone {tz})." if dated else ""))
 
@@ -617,7 +668,7 @@ def main() -> None:
             pc_save()
 
     t_prime = time.time()
-    last_persona = {"text": args.text_prompt.strip() or DEFAULT_PERSONA}
+    last_persona = {"text": args.text_prompt.strip() or assistant_persona(ASSISTANT_NAME["v"])}
     # The longest step: estimate it from the speed measured on this Mac last time (honest, not faked).
     rate_file = Path.home() / "Library/Application Support/Air/prime_rate.json"
     try:
@@ -742,7 +793,7 @@ def main() -> None:
             n_sys += 1
         if n_sys == 0:
             return msgs, tools_
-        sys_ = "\n\n".join(m_["content"] for m_ in msgs[:n_sys]) + "\n\n" + FORMAT_GUIDE
+        sys_ = "\n\n".join(m_["content"] for m_ in msgs[:n_sys]) + "\n\n" + ASSISTANT_DEEP + "\n\n" + FORMAT_GUIDE
         if not args.chat:
             # The thinker answers out loud: give the substance in a few spoken sentences (cached with the system).
             sys_ += ("\n\nTHINKER, SPOKEN: you are answering out loud for a harder question. Give the useful substance in "
@@ -916,7 +967,7 @@ def main() -> None:
         voice = request.query.get("voice") or args.voice
         if not voice_ok(voice):
             voice = args.voice
-        persona = (request.query.get("persona") or args.text_prompt).strip() or DEFAULT_PERSONA
+        persona = (request.query.get("persona") or args.text_prompt).strip() or assistant_persona(ASSISTANT_NAME["v"])
         assistant_mode = request.query.get("mode") == "assistant"
         if assistant_mode:
             # Assistant mode: a pure assistant role, no personality or specialist lens.
@@ -929,7 +980,7 @@ def main() -> None:
         # Smart (default): check only when it's needed; Always: every factual turn; Off.
         fc_mode = (request.query.get("factcheck") or "smart") if web_on else "off"
         # Orchestrator: auto (default) / ask / off. Off as well when a specialist was picked directly.
-        orch_mode = request.query.get("orch") or "off"
+        orch_mode = "off"   # one assistant: no specialist lenses or panels (the router only picks talker or thinker)
         try:
             panel_size = max(2, min(3, int(request.query.get("panel") or 3)))
         except ValueError:
@@ -942,7 +993,7 @@ def main() -> None:
         memory.reload()  # pick up edits the owner made to Profile.md in Obsidian
         last_persona["text"] = persona
         recorder = SessionRecorder(vault, voice, persona, mode="Assistant" if assistant_mode else ("Chat" if args.chat else "Aria"),
-                                   model_id=model_ids, assistant="Aria", user_side=True,
+                                   model_id=model_ids, assistant=ASSISTANT_NAME["v"], user_side=True,
                                    folder="Assistant" if assistant_mode else "Sessions")
         recorder.personality = personality
         messages: list[dict] = build_messages(persona)
@@ -1429,9 +1480,6 @@ def main() -> None:
             if args.tools and CAL_ASK.search(text_) and not re.search(r"\b(add|create|schedule|set|book|move|delete|remind me)\b", text_, re.I):
                 hint = ("(This asks about the user's calendar or reminders: call calendar_events (or list_reminders) "
                         "first and answer only from what it returns.) " + hint).strip()
-            if args.tools and SWITCH_ASK.search(text_):
-                hint = ("(The user wants a different personality: call switch_personality with the name they said.) "
-                        + hint).strip()
             if args.tools and QUIZ_ASK.search(text_):
                 hint = ("(For a quiz: ask one question at a time with ask_choice, quiz true, with the correct option and a "
                         "one-line explanation. Don't say the answer first.) " + hint).strip()
