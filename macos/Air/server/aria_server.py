@@ -2041,6 +2041,10 @@ def main() -> None:
 
                 if not internal and day_turn(text):
                     return
+                if not internal and "?" not in text and len(text.split()) <= 25 and feeling_in(text):
+                    # Just sharing a feeling: no lookups, no facts; a short, warm reply in its own words.
+                    extra_ctx += ("\n\n(They're telling you how they feel. Reply warmly in one or two sentences, "
+                                  "in your own words. Don't search, look anything up or give facts.)")
                 if not internal and assistant_turn(text):
                     return
                 asked = st.pop("pending_choice", None)

@@ -59,6 +59,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.showAssistant(start: false) }
         }
         if let dir = ud.string(forKey: "AirSnapDir") { startSnapshots(dir, every: max(2, ud.double(forKey: "AirSnapEvery"))) }
+        if let title = ud.string(forKey: "AirSyncTest"), title.hasPrefix("AIR TEST") {
+            // Two-way sync check: wait for an item made in Reminders to arrive (change notification),
+            // then rename and complete it from here. Only touches items titled "AIR TEST...".
+            Task { @MainActor in
+                var log = ""
+                func note(_ s: String) { log += "\(Date()) \(s)\n"; FileHandle.standardError.write(Data("SYNCTEST \(s)\n".utf8)) }
+                let store = AssistantStore.shared
+                var found: OpenTask?
+                for _ in 0..<60 {
+                    found = store.tasks.first { $0.title == title }
+                    if found != nil { break }
+                    try? await Task.sleep(nanoseconds: 500_000_000)
+                }
+                guard let t = found else { note("not seen: \(title)"); return }
+                note("seen in Juno: \(t.title) [\(t.list)]")
+                try? await Task.sleep(nanoseconds: 4_000_000_000)   // a snapshot of the Day panel
+                await store.rename(t.id, to: title + " renamed")
+                note("renamed from Juno: \(store.lastError ?? "ok")")
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                await store.complete(t.id)
+                note("completed from Juno: \(store.lastError ?? "ok")")
+                let u = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Air/test-sync.txt")
+                try? log.write(to: u, atomically: true, encoding: .utf8)
+            }
+        }
         if ud.bool(forKey: "AirCleanupTest") {
             Task {
                 let r = await ToolRunner.shared.run(name: "assistant_cleanup_test", args: [:])

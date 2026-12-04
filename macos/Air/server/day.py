@@ -286,7 +286,7 @@ class Day:
                  "filed": [f["text"] + " -> " + f["where"] for f in D["filed"]][-20:],
                  "habits": [f"{h['name']}: {'done' if h['today'] else 'not done'}, streak {h['streak']}" for h in self.habits.summary()],
                  "conversations": [c.get("summary") or c["note"] for c in D["conversations"]][-10:]}
-        prompt = ("Write the owner's journal for today in their own voice (first person, plain, no flattery). Use only these "
+        prompt = ("Write the owner's journal for today in their own voice (first person, plain, no flattery). Add no times, places or details that are not in the facts. Use only these "
                   f"facts:\n{json.dumps(facts, ensure_ascii=False)}\n\nAnswer with JSON only: {{\"summary\": \"2 to 4 sentences\", "
                   "\"tomorrow\": \"1 to 3 short items separated by ' · '\", \"energy\": 1-5}}")
         try:
