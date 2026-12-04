@@ -126,8 +126,6 @@ struct ChatView: View {
             }
             .fixedSize()
             .help("The model for Chat. Switching reloads it (about 10 to 60 seconds).")
-            PickerButton(symbol: "person.crop.circle", title: Personas.name(prefs.personality), help: "Personality") {}
-                .disabled(true)
             Spacer()
             MemoryGauge(reading: mem)
         }

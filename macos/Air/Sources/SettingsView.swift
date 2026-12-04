@@ -5,14 +5,13 @@ import SwiftUI
 import ServiceManagement
 
 enum SettingsTab: String, CaseIterable, Identifiable {
-    case general, appearance, voice, personality, brain, assistant, online, privacy, memory
+    case general, appearance, voice, brain, assistant, online, privacy, memory
     var id: String { rawValue }
     var title: String {
         switch self {
         case .general: return "General"
         case .appearance: return "Appearance"
         case .voice: return "Voice"
-        case .personality: return "Personality"
         case .brain: return "Brain map"
         case .assistant: return "Assistant"
         case .online: return "Online"
@@ -25,7 +24,6 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .general: return "gearshape"
         case .appearance: return "paintpalette"
         case .voice: return "waveform"
-        case .personality: return "person.crop.circle"
         case .brain: return "point.3.connected.trianglepath.dotted"
         case .assistant: return "checklist"
         case .online: return "globe"
@@ -56,7 +54,6 @@ struct SettingsView: View {
                 case .general: GeneralSettings()
                 case .appearance: AppearanceSettings()
                 case .voice: VoiceSettings()
-                case .personality: PersonalitySettings()
                 case .brain: BrainMapSettings()
                 case .assistant: AssistantSettings()
                 case .online: OnlineSettings()
@@ -238,6 +235,11 @@ struct VoiceSettings: View {
     var body: some View {
         Form {
             Section {
+                TextField("Name", text: $prefs.assistantName).textFieldStyle(.roundedBorder).frame(maxWidth: 220)
+            } header: { Text("Assistant") } footer: {
+                Text("What you call your assistant. Used everywhere: in what it says, the captions and your vault. Applies from the next conversation.")
+            }
+            Section {
                 ForEach(Voices.all, id: \.id) { v in
                     HStack {
                         ChoiceRow(title: v.name, subtitle: v.note, selected: prefs.voice == v.id) { prefs.voice = v.id }
@@ -245,8 +247,11 @@ struct VoiceSettings: View {
                     }
                 }
             } footer: {
-                Text("Kokoro voices, chosen by Kokoro's own quality grades. Previews need Aria to be running. Changes apply to the next conversation.")
+                Text("Your voices: the built-in ones plus any you add below. Previews need the engine running. Changes apply to the next conversation.")
             }
+            Section {
+                VoicesMarket()
+            } header: { Text("More voices") }
             Section {
                 Picker("Background noise handling", selection: $prefs.noiseMode) {
                     Text("Standard").tag("standard")
@@ -268,41 +273,6 @@ struct VoiceSettings: View {
                 Text("Talking over Aria")
             } footer: {
                 Text("Applies right away, even mid-conversation. Music-tolerant mode uses a small on-device speech detector (Silero VAD); nothing leaves your Mac.")
-            }
-        }
-    }
-}
-
-struct PersonalitySettings: View {
-    @EnvironmentObject var prefs: Prefs
-    var body: some View {
-        Form {
-            Section {
-                Picker("Personality", selection: $prefs.personality) {
-                    ForEach(Personas.presets) { p in Text(p.name).tag(p.id) }
-                    Text("Custom").tag(Personas.customID)
-                }
-                Text(Personas.preset(prefs.personality)?.summary ?? "Your own personality text.")
-                    .foregroundStyle(.secondary)
-            }
-            Section {
-                TextEditor(text: Binding(get: { prefs.text(for: prefs.personality) },
-                                         set: { prefs.setText($0, for: prefs.personality) }))
-                    .font(.system(.callout, design: .monospaced))
-                    .frame(minHeight: 300)
-                    .accessibilityLabel("Personality text")
-                HStack {
-                    if prefs.isEdited(prefs.personality) {
-                        Label("Edited", systemImage: "pencil").font(.caption).foregroundStyle(.orange)
-                    }
-                    Spacer()
-                    Button("Reset to Default") { prefs.reset(prefs.personality) }
-                        .disabled(!prefs.isEdited(prefs.personality))
-                }
-            } header: {
-                Text("Spec")
-            } footer: {
-                Text("Layered spec: identity, ranked values, rules for facts and honesty, anti-flattery rules, spoken style, memory and tool use, and examples. Changes apply from the next conversation.")
             }
         }
     }

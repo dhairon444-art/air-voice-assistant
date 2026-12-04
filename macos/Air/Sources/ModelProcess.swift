@@ -79,6 +79,7 @@ final class ModelProcess: ObservableObject {
             "--llm", chat ?? Self.voiceTalker(),
             "--voice", voice,
             "--text-prompt", persona,
+            "--name", AssistantName.current,
         ] + (chat != nil ? ["--chat"] : Self.thinkerArgs()) + Self.heavyArgs()
         var env = ProcessInfo.processInfo.environment
         env["PYTHONUNBUFFERED"] = "1"

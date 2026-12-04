@@ -33,15 +33,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         ScreenLook.startTracking()
         web.onSessionEnded = { [weak self] in
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self?.model.noteSessionsChanged() }
-            // "Try it" lasts one conversation: go back to the previous personality.
-            if let self, Marketplace.shared.trying != nil {
-                Marketplace.shared.trying = nil
-                if let prev = UserDefaults.standard.string(forKey: "airTryPrevious") { self.prefs.personality = prev }
-            }
         }
         AppActions.openSettings = { [weak self] tab in self?.showSettings(tab) }
         AppActions.showOnboarding = { [weak self] in self?.ui.showOnboarding = true; self?.showMain() }
-        AppActions.showMarketplace = { [weak self] in self?.ui.tab = .personalities; self?.showMain() }
+        AppActions.showMarketplace = { [weak self] in self?.showSettings(.voice) }   // Voices live in Settings > Voice
         AppActions.showTalk = { [weak self] in self?.showTalk() }
         AppActions.showAssistant = { [weak self] in self?.showAssistant(start: true) }
         web.onAssistantMode = { [weak self] in self?.showAssistant(start: true) }
@@ -344,7 +339,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func openSettingsMenu() { showSettings(settingsNav.tab) }
     @objc func showTalk() { ui.tab = .talk; showMain() }
     @objc func showHistory() { ui.tab = .history; showMain() }
-    @objc func showPersonalities() { ui.tab = .personalities; showMain() }
+    @objc func showJournal() { ui.tab = .journal; showMain() }
     @objc func toggleTalking() { ui.tab = .talk; showMain(); web.toggle() }
     @objc func togglePause() { web.orbAction() }
     @objc func doneTalking() { web.endTurn() }
@@ -358,7 +353,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     @objc func toggleVoiceMute() { web.toggleVoiceMute() }
     @objc func toggleThinking() { ui.tab = .talk; showMain(); prefs.showThinking.toggle() }
-    @objc func pickPersonality(_ sender: NSMenuItem) { if let id = sender.representedObject as? String { prefs.personality = id } }
     @objc func pickVoice(_ sender: NSMenuItem) { if let id = sender.representedObject as? String { prefs.voice = id } }
 
     // MARK: keyboard on the Talk screen: Space, Esc, Return
@@ -460,15 +454,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let mv = menu.addItem(withTitle: "Mute Aria's Voice", action: #selector(toggleVoiceMute), keyEquivalent: "")
         mv.target = self; mv.state = web.voiceMuted ? .on : .off
         menu.addItem(.separator())
-        let pItem = NSMenuItem(title: "Personality", action: nil, keyEquivalent: "")
-        let pMenu = NSMenu()
-        for p in Personas.presets + [Personality(id: Personas.customID, name: "Custom", summary: "", text: "")] {
-            let it = NSMenuItem(title: p.name, action: #selector(pickPersonality(_:)), keyEquivalent: "")
-            it.representedObject = p.id; it.target = self; it.state = prefs.personality == p.id ? .on : .off
-            pMenu.addItem(it)
-        }
-        pItem.submenu = pMenu
-        menu.addItem(pItem)
         let vItem = NSMenuItem(title: "Voice", action: nil, keyEquivalent: "")
         let vMenu = NSMenu()
         for v in Voices.all {
@@ -571,7 +556,7 @@ struct AirMain {
         let view = NSMenu(title: "View")
         view.addItem(item("Talk", #selector(AppDelegate.showTalk), "1", target: d))
         view.addItem(item("History", #selector(AppDelegate.showHistory), "2", target: d))
-        view.addItem(item("Personalities", #selector(AppDelegate.showPersonalities), "3", target: d))
+        view.addItem(item("Journal", #selector(AppDelegate.showJournal), "3", target: d))
         view.addItem(item("Assistant Mode", #selector(AppDelegate.openAssistant), "a", [.command, .shift], target: d))
         view.addItem(.separator())
         view.addItem(item("Show Thinking", #selector(AppDelegate.toggleThinking), "t", [.command, .option], target: d))

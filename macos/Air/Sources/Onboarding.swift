@@ -79,11 +79,7 @@ struct OnboardingView: View {
 
     private var choicesStep: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Choose how Aria sounds and thinks").font(.title2.weight(.semibold))
-            Text("Personality").font(.headline)
-            ForEach(Personas.presets) { p in
-                ChoiceRow(title: p.name, subtitle: p.summary, selected: prefs.personality == p.id) { prefs.personality = p.id }
-            }
+            Text("Choose how \(AssistantName.current) sounds").font(.title2.weight(.semibold))
             Text("Voice").font(.headline).padding(.top, 6)
             HStack(spacing: 8) {
                 ForEach(Voices.all, id: \.id) { v in
@@ -96,7 +92,7 @@ struct OnboardingView: View {
                     }
                 }
             }
-            Text("You can change both on the Talk screen at any time.").font(.caption).foregroundStyle(.secondary)
+            Text("You can change it on the Talk screen at any time.").font(.caption).foregroundStyle(.secondary)
         }
     }
 

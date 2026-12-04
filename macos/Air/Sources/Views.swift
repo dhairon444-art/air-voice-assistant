@@ -2,14 +2,14 @@ import AppKit
 import SwiftUI
 
 enum Tab: String, CaseIterable, Identifiable {
-    case talk = "Talk", chat = "Chat", history = "History", personalities = "Personalities"
+    case talk = "Talk", chat = "Chat", history = "History", journal = "Journal"
     var id: String { rawValue }
     var symbol: String {
         switch self {
         case .talk: return "waveform"
         case .chat: return "text.bubble"
         case .history: return "clock.arrow.circlepath"
-        case .personalities: return "person.2.crop.square.stack"
+        case .journal: return "book.closed"
         }
     }
 }
@@ -34,7 +34,7 @@ struct ContentView: View {
                 case .talk: talkView
                 case .chat: chatView
                 case .history: HistoryView()
-                case .personalities: MarketplaceView()
+                case .journal: JournalView()
                 }
             }
         }

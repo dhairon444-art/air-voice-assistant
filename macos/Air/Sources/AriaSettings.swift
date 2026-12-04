@@ -83,6 +83,11 @@ enum Personas {
     }
 }
 
+/// The assistant's name, readable anywhere (labels, captions). Set from Prefs.assistantName.
+enum AssistantName {
+    nonisolated(unsafe) static var current: String = UserDefaults.standard.string(forKey: "airAssistantName") ?? "Juno"
+}
+
 /// User settings, stored in UserDefaults.
 @MainActor
 final class Prefs: ObservableObject {
@@ -90,14 +95,15 @@ final class Prefs: ObservableObject {
 
     @Published var voice: String { didSet { d.set(voice, forKey: "ariaVoice") } }
     @Published var brain: Brain { didSet { d.set(brain.rawValue, forKey: "ariaBrain") } }
-    @Published var personality: String {
+    /// One assistant, no personalities: kept only so older code paths and saved notes still read.
+    @Published var personality: String = "assistant"
+    /// The assistant's name: one setting used in the prompt, captions, labels and the vault.
+    @Published var assistantName: String = UserDefaults.standard.string(forKey: "airAssistantName") ?? "Juno" {
         didSet {
-            d.set(personality, forKey: "ariaPersonality")
-            // Each personality brings its own suggested voice.
-            if personality != oldValue, let v = MainActor.assumeIsolated({ Marketplace.shared.spec(personality)?.voice }),
-               Voices.all.contains(where: { $0.id == v }), d.object(forKey: "airKeepVoice") == nil {
-                voice = v
-            }
+            let n = assistantName.trimmingCharacters(in: .whitespacesAndNewlines)
+            if n.isEmpty { assistantName = "Juno"; return }
+            UserDefaults.standard.set(n, forKey: "airAssistantName")
+            AssistantName.current = n
         }
     }
     /// Reason before answering (hidden from speech). Only for brains that can think.
@@ -157,12 +163,14 @@ final class Prefs: ObservableObject {
             e[Personas.customID] = old
         }
         edited = e
-        personality = d.string(forKey: "ariaPersonality") ?? Personas.defaultID
+        // Personalities are gone: an old saved choice is simply ignored (nothing else depends on it).
+        d.removeObject(forKey: "ariaPersonality")
         thinkFirst = d.bool(forKey: "ariaThinkFirst")
         factCheck = (d.object(forKey: "ariaFactCheck") == nil || d.bool(forKey: "ariaFactCheck"))
         showThinking = d.bool(forKey: "airShowThinking")
         // Leftovers from the earlier two-mode app (old mode, voice and persona keys).
         for old in ["ariaPersona", "persona", "voice", "mode"] { d.removeObject(forKey: old) }
+        AssistantName.current = assistantName
     }
 
     func text(for id: String) -> String {
@@ -177,21 +185,21 @@ final class Prefs: ObservableObject {
     func isEdited(_ id: String) -> Bool { id != Personas.customID && edited[id] != nil }
     func reset(_ id: String) { edited.removeValue(forKey: id) }
 
-    /// The text sent to the model.
-    var persona: String { text(for: personality) }
+    /// No persona text: the engine builds the one assistant's prompt from its name.
+    var persona: String { "" }
 
     /// Settings the audio engine sends with each conversation.
     var engineConfig: [String: Any] {
-        ["voice": voice, "persona": persona, "personality": personality,
-         "personalityName": Personas.name(personality),
+        ["voice": voice, "persona": "", "personality": "",
+         "personalityName": "",
          "think": thinkFirst, "web": factCheck, "showThinking": showThinking,
          "noise": noiseMode, "factcheck": factCheckPolicy, "maxtabs": maxTabs, "orch": orchestrator,
-         "specialists": MainActor.assumeIsolated { Marketplace.shared.installedPersonalities.map(\.id).joined(separator: ",") }, "confirmtabs": confirmTabs, "sens": (interruptSensitivity * 100).rounded() / 100,
-         "temperature": MainActor.assumeIsolated { Marketplace.shared.spec(personality)?.temperature } ?? 0.7]
+         "specialists": "", "confirmtabs": confirmTabs, "sens": (interruptSensitivity * 100).rounded() / 100,
+         "temperature": 0.7]
     }
     /// Changes whenever engineConfig would change (for onChange).
     var engineConfigKey: String {
-        "\(voice)|\(personality)|\(persona.hashValue)|\(thinkFirst)|\(factCheck)|\(showThinking)|\(brain.rawValue)|\(personality)|\(noiseMode)|\(factCheckPolicy)|\(maxTabs)|\(orchestrator)|\(confirmTabs)|\(Int(interruptSensitivity * 100))"
+        "\(voice)|\(assistantName)|\(thinkFirst)|\(factCheck)|\(showThinking)|\(brain.rawValue)|\(personality)|\(noiseMode)|\(factCheckPolicy)|\(maxTabs)|\(orchestrator)|\(confirmTabs)|\(Int(interruptSensitivity * 100))"
     }
 
     @Published var globalHotkey: Bool = (UserDefaults.standard.object(forKey: "airGlobalHotkey") == nil || UserDefaults.standard.bool(forKey: "airGlobalHotkey")) {
