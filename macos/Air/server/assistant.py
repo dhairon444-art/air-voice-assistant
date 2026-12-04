@@ -28,7 +28,7 @@ ASSISTANT_PERSONA = (
 EXTRACT = """You file things for the user. Today is {today}; tomorrow is {tomorrow}. The next days are: {week}.
 Split what they said into separate items.
 For each item give:
-kind: task | event | idea | note | person
+kind: task | event | idea | note | person ("remind me to ..." is always a task; an event is an appointment, meeting or plan at a set time)
 text: the item in a few words, in the user's own terms, without the date or time words
 destination: task -> one of these Reminders lists: {lists}; event -> "Calendar"; idea -> "Notes"; note -> one of these vault folders: {folders}; person -> "People"
 area: one of Work, Family, Friends, Health, Finance, Personal, Learning
@@ -184,7 +184,9 @@ def normalise(raw: dict, lists: list[str], folders: list[str], said: str = "") -
         if kind == "task":
             dest = next((l for l in lists if l.lower() == dest.lower()), None) or \
                 next((l for l in lists if dest and dest.lower() in l.lower()), "Personal" if "Personal" in lists else lists[0])
-        elif kind == "event":
+        elif kind == "event" and re.search(r"\bremind me\b", said or "", re.I) and len(raw.get("items") or []) == 1:
+            kind, dest = "task", ("Personal" if "Personal" in lists else lists[0])   # "remind me to ...": a reminder
+        if kind == "event":
             dest = "Calendar"
             if not when:
                 kind, dest = "task", "Personal" if "Personal" in lists else lists[0]   # no date: keep it as a to-do
@@ -318,3 +320,15 @@ def parse_checkin(text: str) -> tuple[str, str] | None:
     if not (0 <= h < 24 and 0 <= mi < 60):
         return None
     return kind, f"{h:02d}:{mi:02d}"
+
+
+def _pretty(when: str) -> str:
+    """'2026-12-05T09:00' -> 'Sat 9:00' (or 'tomorrow 9:00' / 'today 14:30')."""
+    try:
+        d = datetime.strptime(when, "%Y-%m-%dT%H:%M")
+    except ValueError:
+        return when
+    from datetime import timedelta
+    today = datetime.now().date()
+    day = "today" if d.date() == today else "tomorrow" if d.date() == today + timedelta(days=1) else d.strftime("%a %-d %b")
+    return f"{day} {d.strftime('%-H:%M')}"

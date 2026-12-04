@@ -49,7 +49,11 @@ from vision import Vision
 from research import Researcher, search as web_search_backend
 from vad import FRAME, TurnDetector, use_silero
 import assistant as asst
-# In Assistant mode these are commands for Aria herself, not things to file.
+# Things worth capturing (only then the extraction step runs; plain chat costs nothing extra).
+CAPTURE = re.compile(r"\b(remind me|reminder|to-?do|need to|have to|got to|gotta|must|don't forget|dont forget|buy|pick up|"
+                     r"call|email|text|book|schedule|appointment|meeting|deadline|due|pay|renew|idea:|an idea|note that|"
+                     r"remember to|follow up|add .{1,40} to (?:my )?(?:list|calendar|reminders|shopping)|brain ?dump)\b", re.I)
+# These are commands for the assistant itself, not things to file.
 NOT_FILING = re.compile(r"^\W*(please |aria,? |can you |could you )*(open|close|quit|launch|search|look up|google|play|pause|"
                         r"skip|mute|unmute|switch|watch|email|message|text|send|run|read|summari[sz]e|show|stop|"
                         r"speak|talk|new topic|start over)\b", re.I)
@@ -464,6 +468,8 @@ def main() -> None:
     memory = Memory(vault)
     support_dir = Path(os.environ.get("AIR_SUPPORT_DIR") or (Path.home() / "Library/Application Support/Air"))   # tests use their own
     asst_mem = asst.AssistantMemory(support_dir / "assistant.json")
+    from day import Day, feeling as feeling_in
+    day_box = Day(support_dir, vault, ASSISTANT_NAME["v"])
     # Speech speed (0.5-2x), set by voice ("speak faster", "speed 1.5"); remembered between launches.
     from voice_packs import PackVoices, pack_of
     packs = PackVoices(Path(os.environ.get("AIR_SUPPORT_DIR") or (Path.home() / "Library/Application Support/Air")), emit)
@@ -1246,6 +1252,12 @@ def main() -> None:
                 result = call_app_tool(name, clean)
             else:
                 result = {"ok": False, "error": f"unknown tool {name}"}
+            if name in ("web_search", "research", "read_page", "web_search_and_open") and result.get("ok"):
+                try:
+                    day_box.add_sources([{"title": s_.get("title") or s_.get("site"), "url": s_.get("url")}
+                                         for s_ in (web.last_sources or []) if s_.get("url")])
+                except Exception:
+                    pass
             # remember titles for ids, so confirmations can say "Dentist" instead of an id
             for item in (result.get("events") or []) + (result.get("reminders") or []):
                 if isinstance(item, dict) and item.get("id"):
@@ -1603,6 +1615,34 @@ def main() -> None:
                 if rest_.strip() and not cancelled():
                     speak(rest_)
 
+            def day_turn(text_: str) -> bool:
+                """Habits ('track my workout', 'did my workout') and feelings shared in passing. True when handled."""
+                f_ = feeling_in(text_)
+                if f_:
+                    day_box.add_feeling(text_, *f_)
+                    event(t="noted", text=f"Noted for your journal: {f_[0]}")
+                    event(t="day", **day_box.snapshot())
+                hit = day_box.habits.parse(text_) if len(text_.split()) <= 14 else None
+                if not hit:
+                    return False
+                kind_, h_ = hit
+                day_box.habit_event()
+                event(t="habit", action=kind_, name=h_["name"])
+                event(t="day", **day_box.snapshot())
+                if kind_ == "add":
+                    line_ = f"Tracking {h_['name'].lower()}, " + ("every day." if h_["per_week"] >= 7 else f"{h_['per_week']} times a week.")
+                elif kind_ == "stop":
+                    line_ = f"Stopped tracking {h_['name'].lower()}."
+                else:
+                    n_ = day_box.habits.streak(h_)
+                    line_ = f"{h_['name']} done" + (f": {n_}-day streak." if n_ > 1 else ".")
+                say_line(line_)
+                recorder.add_text(line_, ASSISTANT_NAME["v"], new_line=True)
+                messages.append({"role": "user", "content": text_})
+                messages.append({"role": "assistant", "content": line_})
+                set_state("listening")
+                return True
+
             def assistant_turn(text_: str) -> bool:
                 """Assistant mode: capture, confirm with one card, file. True when the turn was handled here."""
                 lists_ = st.setdefault("asst_lists", list(asst.DEFAULT_LISTS))
@@ -1673,12 +1713,37 @@ def main() -> None:
                     if bad_:
                         line_ += " Not filed: " + "; ".join(f"{it_['text']} ({str(r_.get('error', 'failed'))[:80]})" for it_, r_ in bad_[:3]) + "."
                     return finish(line_)
-                if asst.looks_like_question(text_) or NOT_FILING.search(text_):
-                    return False   # a question or a command for Aria: the normal reply handles it
+                if asst.looks_like_question(text_) or NOT_FILING.search(text_) or not CAPTURE.search(text_):
+                    return False   # a question, a command, or nothing to capture: the normal reply handles it
                 items_ = asst.extract(side_llm, text_, lists_, folders_, asst_mem.rules)
                 if not items_:
                     return False
-                return propose(items_, text_)
+                if len(items_) >= 5:
+                    return propose(items_, text_)   # a big brain dump: one look before filing
+                # Obvious items are filed straight away, with Undo.
+                results_ = []
+                for it_ in items_:
+                    name_, a_ = asst.tool_call(it_)
+                    res_ = run_tool(name_, a_, "filed automatically (Undo offered)")
+                    results_.append((it_, res_))
+                    if res_.get("ok"):
+                        day_box.add_filed(it_, it_["destination"] + (" · " + it_["when"].replace("T", " ") if it_.get("when") else ""))
+                try:
+                    asst.log_filed(vault, results_, recorder.path)
+                except OSError:
+                    pass
+                undo_ = [{"text": it_["text"], "kind": it_["kind"], "tool": n_, "id": i_}
+                         for it_, r_ in results_ if r_.get("ok")
+                         for n_, i_ in [("reminder", (r_.get("reminder") or {}).get("id")), ("event", (r_.get("event") or {}).get("id"))] if i_]
+                st["undo"] = undo_
+                event(t="file_done", auto=True, undo=bool(undo_),
+                      filed=[{**it_, "ok": bool(r_.get("ok")), "error": str(r_.get("error", ""))[:200]} for it_, r_ in results_])
+                event(t="day", **day_box.snapshot())
+                ok_ = [it_ for it_, r_ in results_ if r_.get("ok")]
+                bad_ = [(it_, r_) for it_, r_ in results_ if not r_.get("ok")]
+                line_ = "; ".join(f"{it_['text']}, {it_['destination']}" + (f" {asst._pretty(it_['when'])}" if it_.get("when") else "") for it_ in ok_)
+                line_ = (f"Added: {line_}." if ok_ else "") + ((" Couldn't file " + ", ".join(it_["text"] for it_, _ in bad_) + ".") if bad_ else "")
+                return finish(line_.strip())
 
             def generate(live: bool = True, check_claims: bool = False, check_sources: bool = False) -> tuple[str, list[dict]]:
                 """Stream one assistant message; speak it sentence by sentence.
@@ -1974,7 +2039,9 @@ def main() -> None:
                 else:
                     trace("screen", text.strip("()"))
 
-                if assistant_mode and not internal and assistant_turn(text):
+                if not internal and day_turn(text):
+                    return
+                if not internal and assistant_turn(text):
                     return
                 asked = st.pop("pending_choice", None)
                 if asked is not None:
@@ -2432,6 +2499,18 @@ def main() -> None:
                         if st["mute_voice"]:
                             st["play_until"] = 0.0
                             send(6)  # stop what's playing now
+                    elif data.get("type") == "undo_file":
+                        # Undo the last automatic filing (reminders and events made a moment ago).
+                        def undo_job(items_=list(st.pop("undo", []) or [])):
+                            for u_ in items_:
+                                call_app_tool("delete_reminder" if u_["tool"] == "reminder" else "delete_event",
+                                              {"reminder_id" if u_["tool"] == "reminder" else "event_id": u_["id"]}, timeout=10)
+                                day_box.remove_filed(u_["text"])
+                            event(t="undone", count=len(items_))
+                            event(t="day", **day_box.snapshot())
+                        gpu_jobs.put(undo_job)
+                    elif data.get("type") == "day_finalise":
+                        gpu_jobs.put(lambda: (day_box.finalise(side_llm), event(t="day", **day_box.snapshot())))
                     elif data.get("type") == "file_answer" and st.get("pending_file"):
                         # The filing card: OK (with any edits the owner made) or Cancel.
                         st["file_edit"] = data.get("items") if isinstance(data.get("items"), list) else None
@@ -2529,6 +2608,10 @@ def main() -> None:
             summary = str(data.get("summary", "")).strip()
             if summary:
                 add_summary_to_note(note, summary)
+            try:
+                day_box.add_conversation(note, summary)
+            except Exception as exc_:
+                emit("ERROR", f"journal: {exc_}")
             if str(data.get("review", "")).strip():
                 add_review_to_note(note, str(data["review"]))
             n = merge_profile(vault, data, data.get("resolved_threads") or [])
