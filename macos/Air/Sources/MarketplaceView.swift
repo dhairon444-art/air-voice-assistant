@@ -382,19 +382,19 @@ struct MarketDetail: View {
                             Text(s).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
                         } else {
                             HStack {
-                                Text("A short example of how this personality talks, written once by Aria's local model and kept.")
+                                Text("A short example of how this personality talks, written once by \(AssistantName.current)'s local model and kept.")
                                     .foregroundStyle(.secondary)
                                 Spacer()
                                 Button("Write Sample") { sample() }.disabled(!busy.isEmpty || !web.engineReady)
                             }
                         }
                     }
-                    DisclosureGroup("Personality text (what Aria uses)") {
+                    DisclosureGroup("Personality text (what \(AssistantName.current) uses)") {
                         Text(market.text(for: item.id) ?? item.layered)
                             .font(.callout.monospaced()).textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
                         if !builtIn && market.refined[item.id] == nil && !item.isSkill {
-                            Button("Adapt for Speech with Aria's Model") { refine() }.disabled(!busy.isEmpty || !web.engineReady)
+                            Button("Adapt for Speech with \(AssistantName.current)'s Model") { refine() }.disabled(!busy.isEmpty || !web.engineReady)
                                 .help("Rewrites the converted text into Air's layers with the local model, in the background")
                         }
                     }
@@ -419,7 +419,7 @@ struct MarketDetail: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    Text("Air's core rules always come first: Aria asks before anything that changes, sends or deletes; nothing private leaves the Mac; she never makes up facts or links; and she stays Aria.")
+                    Text("Air's core rules always come first: \(AssistantName.current) asks before anything that changes, sends or deletes; nothing private leaves the Mac; she never makes up facts or links; and she stays \(AssistantName.current).")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 .padding(20)
@@ -570,7 +570,7 @@ struct PersonalityWizard: View {
             .formStyle(.grouped)
             Divider()
             HStack {
-                Text("Air's core rules (confirmations, privacy, no made-up facts, Aria's identity) always apply.")
+                Text("Air's core rules (confirmations, privacy, no made-up facts, \(AssistantName.current)'s identity) always apply.")
                     .font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
@@ -592,7 +592,7 @@ struct PersonalityWizard: View {
     private func runPreview() {
         busy = "Writing a sample answer…"
         EngineTasks.run(kind: "preview", payload: ["name": spec.name, "text": spec.compiled(), "question": question]) { out in
-            busy = ""; preview = out ?? "No answer (is Aria running?)"
+            busy = ""; preview = out ?? "No answer (is \(AssistantName.current) running?)"
         }
     }
 

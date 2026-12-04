@@ -50,7 +50,7 @@ struct OnboardingView: View {
     private var micStep: some View {
         VStack(spacing: 16) {
             AirLogo(size: 132).accessibilityHidden(true)
-            Text("Meet Aria").font(.largeTitle.weight(.semibold))
+            Text("Meet \(AssistantName.current)").font(.largeTitle.weight(.semibold))
             Text("A voice assistant that runs entirely on this Mac. Talk naturally, pause when you're done, and interrupt her any time.")
                 .multilineTextAlignment(.center).foregroundStyle(.secondary)
             HStack(spacing: 12) {
@@ -58,7 +58,7 @@ struct OnboardingView: View {
                     .font(.title).foregroundStyle(mic == .authorized ? Color.green : theme.accent)
                 VStack(alignment: .leading) {
                     Text("Microphone").font(.headline)
-                    Text(mic == .authorized ? "Allowed. Thank you." : "Needed so Aria can hear you.").foregroundStyle(.secondary)
+                    Text(mic == .authorized ? "Allowed. Thank you." : "Needed so \(AssistantName.current) can hear you.").foregroundStyle(.secondary)
                 }
                 Spacer()
                 if mic != .authorized {
@@ -71,7 +71,7 @@ struct OnboardingView: View {
             }
             .padding(14)
             .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
-            Label("Use headphones: Aria stops talking when she hears you, so through speakers she may interrupt herself.",
+            Label("Use headphones: \(AssistantName.current) stops talking when she hears you, so through speakers she may interrupt herself.",
                   systemImage: "headphones")
                 .font(.callout).foregroundStyle(.secondary)
         }
@@ -98,8 +98,8 @@ struct OnboardingView: View {
 
     private var permissionsStep: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Optional: let Aria help with your day").font(.title2.weight(.semibold))
-            Text("Aria can read and, after you say yes, change your calendar and reminders. You can also allow these later; macOS asks the first time they're used.")
+            Text("Optional: let \(AssistantName.current) help with your day").font(.title2.weight(.semibold))
+            Text("\(AssistantName.current) can read and, after you say yes, change your calendar and reminders. You can also allow these later; macOS asks the first time they're used.")
                 .foregroundStyle(.secondary)
             permission("Calendar", "calendar", cal == .fullAccess) {
                 Task { _ = try? await EKEventStore().requestFullAccessToEvents(); cal = EKEventStore.authorizationStatus(for: .event) }
@@ -111,7 +111,7 @@ struct OnboardingView: View {
                 Image(systemName: "rectangle.dashed.badge.record").font(.title2).foregroundStyle(.secondary).frame(width: 30)
                 VStack(alignment: .leading) {
                     Text("Screen").font(.headline)
-                    Text("Coming later: Aria will only look at your screen when you ask.").foregroundStyle(.secondary)
+                    Text("Coming later: \(AssistantName.current) will only look at your screen when you ask.").foregroundStyle(.secondary)
                 }
             }
             Label("Shortcuts: Space to talk, Esc to stop, ⌃⌥Space from anywhere.", systemImage: "keyboard")

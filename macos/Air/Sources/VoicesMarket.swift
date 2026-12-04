@@ -63,7 +63,7 @@ struct VoicesMarket: View {
                 Spacer()
                 Text("\(list.count) voices").font(.caption).foregroundStyle(.secondary)
             }
-            Text("Kokoro voices run on this Mac, next to Aria's brain, and the files are already installed: Add just puts a voice in the Voice picker. Grades are Kokoro's own (A is best). A voice speaks its own language; English text with a Spanish voice sounds Spanish.")
+            Text("Kokoro voices run on this Mac, next to \(AssistantName.current)'s brain, and the files are already installed: Add just puts a voice in the Voice picker. Grades are Kokoro's own (A is best). A voice speaks its own language; English text with a Spanish voice sounds Spanish.")
                 .font(.caption).foregroundStyle(.secondary)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 240, maximum: 340), spacing: 12)], spacing: 12) {
                 ForEach(list) { v in card(v) }

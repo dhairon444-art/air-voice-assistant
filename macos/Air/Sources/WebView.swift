@@ -26,7 +26,7 @@ enum TalkState: String {
         case .connecting: return "Getting the microphone ready."
         case .listening: return "Just talk. Pause when you're done."
         case .hearing: return "Pause briefly, or press Space, when you're done."
-        case .thinking: return "Aria is working out a reply."
+        case .thinking: return "\(AssistantName.current) is working out a reply."
         case .checking: return "Looking it up. Only the search words leave your Mac."
         case .working: return "Using a tool on your Mac."
         case .speaking: return "Talk any time to interrupt. Click the orb or press Space to pause."

@@ -597,7 +597,7 @@ final class ToolRunner {
             return ok("Added to \(folder.isEmpty ? "" : folder + "/")\(title)")
         }
         let body = "---\ncreated: \(day.string(from: Date()))\ntags: [\(tags.joined(separator: ", "))]\n---\n# \(title)\n\n"
-            + ((a["append"] as? Bool) == true ? "- \(stamp): \(content)\n" : "\(content)\n") + "\n_Filed by Aria (Assistant), \(stamp)._\n"
+            + ((a["append"] as? Bool) == true ? "- \(stamp): \(content)\n" : "\(content)\n") + "\n_Filed by \(AssistantName.current) (Assistant), \(stamp)._\n"
         try body.write(to: url, atomically: true, encoding: .utf8)
         return ok("Saved \(title) in \(folder.isEmpty ? "the vault" : folder)")
     }
@@ -647,7 +647,7 @@ final class ToolRunner {
             return ok("Added to \(safe)")
         }
         let body = "---\ncreated: \(day.string(from: Date()))\ntags: [air, note]\n---\n# \(safe)\n\n"
-            + (append ? "- \(stamp): \(content)\n" : "\(content)\n") + "\n_Written by Aria in Air, \(stamp)._\n"
+            + (append ? "- \(stamp): \(content)\n" : "\(content)\n") + "\n_Written by \(AssistantName.current) in Air, \(stamp)._\n"
         try body.write(to: url, atomically: true, encoding: .utf8)
         return ok("Created the note \(safe) in your Air vault")
     }

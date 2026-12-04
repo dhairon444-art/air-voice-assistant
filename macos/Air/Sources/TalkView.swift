@@ -158,7 +158,7 @@ struct TypeBox: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: "keyboard").foregroundStyle(.secondary)
-            TextField(web.micMuted ? "Mic muted. Type to Aria…" : "Or type to Aria…", text: $text)
+            TextField(web.micMuted ? "Mic muted. Type to \(AssistantName.current)…" : "Or type to \(AssistantName.current)…", text: $text)
                 .textFieldStyle(.plain)
                 .focused($focused)
                 .onSubmit(send)
@@ -194,9 +194,9 @@ struct TalkTopBar: View {
                 .disabled(web.live)
             Spacer()
             StatusChip(symbol: "cpu", text: AriaModels.chipText(),
-                       help: "Aria's models: \(AriaModels.chipHelp()). Click to change.") { AppActions.openSettings(.brain) }
+                       help: "\(AssistantName.current)'s models: \(AriaModels.chipHelp()). Click to change.") { AppActions.openSettings(.brain) }
             if prefs.thinkFirst && !ModelProcess.thinkerArgs().isEmpty {
-                StatusChip(symbol: "brain", text: "Think first", help: "Aria reasons before answering. Click to change.") {
+                StatusChip(symbol: "brain", text: "Think first", help: "\(AssistantName.current) reasons before answering. Click to change.") {
                     AppActions.openSettings(.brain)
                 }
             }
@@ -205,7 +205,7 @@ struct TalkTopBar: View {
                        tint: prefs.factCheck && !web.online ? .orange : nil,
                        help: !prefs.factCheck ? "Online fact-check is off." :
                              (web.online ? "Facts are checked online; only search words leave your Mac."
-                                         : "Offline: Aria answers from what she knows and says so.")) {
+                                         : "Offline: \(AssistantName.current) answers from what she knows and says so.")) {
                 AppActions.openSettings(.online)
             }
         }
@@ -427,7 +427,7 @@ struct StateHero: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 12).padding(.vertical, 6)
                     .background(Color.red.gradient, in: Capsule())
-                    .accessibilityLabel("Aria is looking at \(what)")
+                    .accessibilityLabel("\(AssistantName.current) is looking at \(what)")
                     .transition(.scale.combined(with: .opacity))
             }
             VStack(spacing: 4) {
@@ -437,7 +437,7 @@ struct StateHero: View {
                     .font(.title2.weight(.semibold))
                     .foregroundStyle(mutedMic ? Color.orange : Color.primary)
                     .contentTransition(.opacity)
-                Text(mutedMic ? "Aria isn't listening. Type below, or unmute with ⇧⌘M." : web.state.hint)
+                Text(mutedMic ? "\(AssistantName.current) isn't listening. Type below, or unmute with ⇧⌘M." : web.state.hint)
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -459,7 +459,7 @@ struct StateHero: View {
                 }
             }
             .accessibilityElement(children: .combine)
-            .accessibilityLabel("Aria: \(web.state.title). \(web.state.hint)")
+            .accessibilityLabel("\(AssistantName.current): \(web.state.title). \(web.state.hint)")
         }
         .animation(.easeInOut(duration: 0.2), value: web.state)
     }
@@ -529,7 +529,7 @@ struct ThinkingSidebar: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 10) {
                         if web.trace.isEmpty {
-                            Text("Aria's reasoning and activity appear here as she works: what she heard, the tools she calls and with what, searches, pages, sources and memory. Reasoning text needs the Deeper brain with Think first.")
+                            Text("\(AssistantName.current)'s reasoning and activity appear here as she works: what she heard, the tools she calls and with what, searches, pages, sources and memory. Reasoning text needs the Deeper brain with Think first.")
                                 .font(.callout).foregroundStyle(.secondary)
                         }
                         let gs = groups
@@ -708,7 +708,7 @@ struct CaptionsView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {
                     if lines.isEmpty {
-                        Text((web.live && web.mode == mode) ? "Your words and Aria's replies appear here as you talk."
+                        Text((web.live && web.mode == mode) ? "Your words and \(AssistantName.current)'s replies appear here as you talk."
                                       : "Captions of both sides appear here. Conversations are saved to your Air vault.")
                             .font(.callout).foregroundStyle(.tertiary)
                             .frame(maxWidth: .infinity)
@@ -757,7 +757,7 @@ struct TurnView: View {
                                 .font(.caption.weight(.medium)).foregroundStyle(.secondary)
                                 .padding(.horizontal, 8).padding(.vertical, 2)
                                 .background(.quaternary.opacity(0.5), in: Capsule())
-                                .help("Aria answered through this specialist's expertise (Settings › Orchestrator)")
+                                .help("\(AssistantName.current) answered through this specialist's expertise (Settings › Orchestrator)")
                         }
                         Text(turn.text.trimmingCharacters(in: .whitespaces))
                             .textSelection(.enabled)
@@ -767,13 +767,13 @@ struct TurnView: View {
                         }
                     }
                     .accessibilityElement(children: .combine)
-                    .accessibilityLabel("Aria said: \(turn.text)")
+                    .accessibilityLabel("\(AssistantName.current) said: \(turn.text)")
                 }
                 ForEach(turn.blocks) { DisplayBlockView(block: $0).padding(.leading, 24) }
                 if web.doItText != nil, turn.id == web.turns.last?.id {
                     Button { web.doIt() } label: { Label("Do it", systemImage: "bolt.fill") }
                         .buttonStyle(.borderedProminent).controlSize(.small).padding(.leading, 24)
-                        .help("Ask Aria to do it now")
+                        .help("Ask \(AssistantName.current) to do it now")
                 }
                 if !turn.sources.isEmpty { SourcesRow(sources: turn.sources).padding(.leading, 24) }
                 ForEach(turn.files, id: \.self) { FileRow(url: $0).padding(.leading, 24) }
@@ -841,7 +841,7 @@ struct ConfirmCardView: View {
                 .foregroundStyle(theme.accent)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
-                Text("Aria wants to").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                Text("\(AssistantName.current) wants to").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                 Text(card.text.replacingOccurrences(of: "I'm about to ", with: "").capitalizedFirst)
                     .font(.body.weight(.medium))
                     .fixedSize(horizontal: false, vertical: true)
@@ -859,7 +859,7 @@ struct ConfirmCardView: View {
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(theme.accent.opacity(0.35)))
         .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Confirmation needed: Aria wants to \(card.text)")
+        .accessibilityLabel("Confirmation needed: \(AssistantName.current) wants to \(card.text)")
     }
 }
 
@@ -882,7 +882,7 @@ struct ControlBar: View {
                 PlayPauseButton()
                 if !web.live {
                     Image(systemName: "headphones").foregroundStyle(.secondary)
-                        .help("Headphones recommended: Aria stops talking when she hears you, so through speakers she may interrupt herself.")
+                        .help("Headphones recommended: \(AssistantName.current) stops talking when she hears you, so through speakers she may interrupt herself.")
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -894,7 +894,7 @@ struct ControlBar: View {
                 }
                 if web.state == .speaking {
                     Button { web.interrupt() } label: { Label("Interrupt", systemImage: "hand.raised") }
-                        .help("Stop Aria and listen (⌘.)")
+                        .help("Stop \(AssistantName.current) and listen (⌘.)")
                 } else if web.live && !web.micMuted && (web.state == .listening || web.state == .hearing) {
                     Button { web.endTurn() } label: { Label("Done talking", systemImage: "return") }
                         .help("End your turn now instead of waiting for the pause (⌘D)")
@@ -922,7 +922,7 @@ struct ScreenWatchBadge: View {
             .font(.callout.weight(.semibold)).foregroundStyle(.white)
             .padding(.horizontal, 12).padding(.vertical, 6)
             .background(Color.blue.gradient, in: Capsule())
-            .accessibilityLabel("Aria is watching your screen")
+            .accessibilityLabel("\(AssistantName.current) is watching your screen")
         }
     }
 }

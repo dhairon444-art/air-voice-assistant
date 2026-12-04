@@ -171,7 +171,7 @@ struct HistoryView: View {
                     if items.isEmpty {
                         ContentUnavailableView(store.entries.isEmpty ? "No conversations yet" : "No matches",
                                                systemImage: store.entries.isEmpty ? "text.bubble" : "magnifyingglass",
-                                               description: Text(store.entries.isEmpty ? "Talk to Aria and your conversations appear here." : "Try other words or clear the filters."))
+                                               description: Text(store.entries.isEmpty ? "Talk to \(AssistantName.current) and your conversations appear here." : "Try other words or clear the filters."))
                             .frame(maxHeight: .infinity)
                     } else if layout == "cards" {
                         ScrollView {

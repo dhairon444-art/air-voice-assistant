@@ -120,7 +120,7 @@ struct LoadingView: View {
                     .padding(.bottom, -100)
                     .accessibilityHidden(true)
                 VStack(spacing: 10) {
-                    Text("Aria is waking up").font(.title3.weight(.semibold))
+                    Text("\(AssistantName.current) is waking up").font(.title3.weight(.semibold))
                     ProgressBar(value: frac).frame(width: 260, height: 4)
                     Text(stalled ? "Still \(p.label.lowercased())… this can take longer when memory is busy."
                                  : "\(p.label)… \(Int(frac * 100))%")
@@ -138,7 +138,7 @@ struct LoadingView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .accessibilityElement(children: .combine)
-            .accessibilityLabel("Aria is loading: \(p.label), \(Int(frac * 100)) percent")
+            .accessibilityLabel("\(AssistantName.current) is loading: \(p.label), \(Int(frac * 100)) percent")
         }
     }
 }
@@ -165,7 +165,7 @@ struct FailedView: View {
         VStack(spacing: 14) {
             Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 40)).foregroundStyle(.orange)
                 .accessibilityHidden(true)
-            Text("Aria couldn't start").font(.title2.weight(.semibold))
+            Text("\(AssistantName.current) couldn't start").font(.title2.weight(.semibold))
             ScrollView {
                 Text(message).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -234,7 +234,7 @@ struct LegacyHistoryView: View {
                     if filtered.isEmpty {
                         ContentUnavailableView(query.isEmpty ? "No conversations yet" : "No matches",
                                                systemImage: query.isEmpty ? "text.bubble" : "magnifyingglass",
-                                               description: Text(query.isEmpty ? "Talk to Aria and your conversations appear here." : "Try other words."))
+                                               description: Text(query.isEmpty ? "Talk to \(AssistantName.current) and your conversations appear here." : "Try other words."))
                     }
                     ForEach(groups, id: \.day) { g in
                         Section(g.day) {
@@ -331,7 +331,7 @@ struct SessionDetail: View {
                         Text("Nothing was said in this session.").foregroundStyle(.secondary)
                     }
                     if !lines.contains(where: { $0.speaker == "You" }) && !lines.isEmpty {
-                        Text("Only Aria's side was recorded in this session.").font(.caption).foregroundStyle(.secondary)
+                        Text("Only \(AssistantName.current)'s side was recorded in this session.").font(.caption).foregroundStyle(.secondary)
                     }
                     ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -403,7 +403,7 @@ struct LiveToggle: View {
         .disabled(!web.engineReady || connecting)
         .onAppear { pulse = web.live }
         .onChange(of: web.live) { _, l in pulse = l }
-        .help(web.live ? "Conversation is live: Aria is listening\(web.micMuted ? " (mic muted)" : ""). Click to end (Esc, ⌘T)."
+        .help(web.live ? "Conversation is live: \(AssistantName.current) is listening\(web.micMuted ? " (mic muted)" : ""). Click to end (Esc, ⌘T)."
                        : "Start a conversation (Space, ⌘T, or ⌃⌥Space from anywhere)")
         .accessibilityLabel(web.live ? "End conversation" : "Start conversation")
         .accessibilityValue(web.live ? (web.micMuted ? "Live, mic muted" : "Live") : "Not live")

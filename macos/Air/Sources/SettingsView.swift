@@ -111,7 +111,7 @@ struct GeneralSettings: View {
     var body: some View {
         Form {
             Section("Quick access") {
-                Toggle("Global shortcut ⌃⌥Space to talk to Aria", isOn: $prefs.globalHotkey)
+                Toggle("Global shortcut ⌃⌥Space to talk to \(AssistantName.current)", isOn: $prefs.globalHotkey)
                 Toggle("Show Air in the menu bar", isOn: $prefs.menuBarIcon)
             }
             Section {
@@ -119,7 +119,7 @@ struct GeneralSettings: View {
                     Text("Auto").tag("auto"); Text("Ask first").tag("ask"); Text("Off").tag("off")
                 }
                 .pickerStyle(.segmented)
-                Text("Aria answers through the installed specialist that fits each question (a small \"lens\" chip shows which). Ask first: she offers to bring them in. Off: one personality, as before. Routing runs on this Mac in a few milliseconds.")
+                Text("\(AssistantName.current) answers through the installed specialist that fits each question (a small \"lens\" chip shows which). Ask first: she offers to bring them in. Off: one personality, as before. Routing runs on this Mac in a few milliseconds.")
                     .font(.callout).foregroundStyle(.secondary)
             } header: { Text("Orchestrator") }
             Section {
@@ -140,19 +140,19 @@ struct GeneralSettings: View {
             } header: {
                 Text("Start-up")
             } footer: {
-                Text("With the window closed, Aria stays loaded in the menu bar so she answers at once (uses about 5 GB of memory). She unloads after the idle time, and loads again when you open Air or press ⌃⌥Space.")
+                Text("With the window closed, \(AssistantName.current) stays loaded in the menu bar so she answers at once (uses about 5 GB of memory). She unloads after the idle time, and loads again when you open Air or press ⌃⌥Space.")
             }
             Section {
                 HStack(spacing: 14) {
                     AirLogo(size: 64)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Air").font(.title2.weight(.semibold))
-                        Text("Aria, a private voice assistant that runs on this Mac.").foregroundStyle(.secondary)
+                        Text("\(AssistantName.current), a private voice assistant that runs on this Mac.").foregroundStyle(.secondary)
                     }
                 }
             }
             Section("Keyboard") {
-                ShortcutRow(keys: "Space", action: "Start talking · end your turn · interrupt Aria")
+                ShortcutRow(keys: "Space", action: "Start talking · end your turn · interrupt \(AssistantName.current)")
                 ShortcutRow(keys: "Esc", action: "Cancel a pending action, or end the conversation")
                 ShortcutRow(keys: "Return", action: "Confirm a pending action")
                 ShortcutRow(keys: "⌘1  ⌘2", action: "Talk · History")
@@ -164,7 +164,7 @@ struct GeneralSettings: View {
             Section("Advanced") {
                 LabeledContent("Python", value: model.pythonPath).textSelection(.enabled)
                 HStack {
-                    Button("Restart Aria") { model.restart(voice: prefs.voice, persona: prefs.persona, brain: prefs.brain) }
+                    Button("Restart \(AssistantName.current)") { model.restart(voice: prefs.voice, persona: prefs.persona, brain: prefs.brain) }
                     Button("Show Log") { NSWorkspace.shared.open(ModelProcess.logURL) }
                 }
             }
@@ -189,8 +189,8 @@ struct VoiceSettings: View {
     private var noiseNote: String {
         switch prefs.noiseMode {
         case "standard": return "Any sound loud enough counts as you talking. Fine in a quiet room."
-        case "headphones": return "Nothing plays into the mic, so Aria reacts quickest. Use with headphones."
-        default: return "Music or a TV in the room won't stop Aria. Speak clearly near the Mac to interrupt."
+        case "headphones": return "Nothing plays into the mic, so \(AssistantName.current) reacts quickest. Use with headphones."
+        default: return "Music or a TV in the room won't stop \(AssistantName.current). Speak clearly near the Mac to interrupt."
         }
     }
     var body: some View {
@@ -231,7 +231,7 @@ struct VoiceSettings: View {
                     }
                 }
             } header: {
-                Text("Talking over Aria")
+                Text("Talking over \(AssistantName.current)")
             } footer: {
                 Text("Applies right away, even mid-conversation. Music-tolerant mode uses a small on-device speech detector (Silero VAD); nothing leaves your Mac.")
             }
@@ -247,7 +247,7 @@ struct BrainSettings: View {
             Section {
                 Toggle("Show thinking", isOn: $prefs.showThinking)
             } footer: {
-                Text("A panel on the Talk screen shows Aria's reasoning (never spoken) and what she did: what she heard, tool calls, searches, pages read, sources and memory. When on, it's also saved in the session note under a collapsed Thinking section.")
+                Text("A panel on the Talk screen shows \(AssistantName.current)'s reasoning (never spoken) and what she did: what she heard, tool calls, searches, pages read, sources and memory. When on, it's also saved in the session note under a collapsed Thinking section.")
             }
             Section {
                 Toggle("Thinker reasons first", isOn: $prefs.thinkFirst)
@@ -273,28 +273,28 @@ struct OnlineSettings: View {
                 Text(prefs.factCheckChoice == "smart"
                      ? "Checks online only when it matters: recent or time-sensitive questions, claims that look doubtful, specific numbers or quotes, health, legal and money specifics, or when you ask (\"are you sure?\"). Chat, opinions, advice and well-known facts are answered straight away."
                      : prefs.factCheckChoice == "always" ? "Checks online for every factual question. Slower: about 3 to 4 seconds more on those turns."
-                     : "Never checks online unless you ask Aria to look something up.")
+                     : "Never checks online unless you ask \(AssistantName.current) to look something up.")
                     .font(.callout).foregroundStyle(.secondary)
                 LabeledContent("Status") {
                     Label(web.online ? "Online" : "Offline", systemImage: web.online ? "wifi" : "wifi.slash")
                         .foregroundStyle(web.online ? Color.secondary : Color.orange)
                 }
             } footer: {
-                Text("When the Mac is online, Aria checks facts on the web and says what an answer is based on. Only the search words leave the Mac, never the conversation or your profile. Offline, she answers from what she knows and says she couldn't verify. Sources appear as chips under her reply.")
+                Text("When the Mac is online, \(AssistantName.current) checks facts on the web and says what an answer is based on. Only the search words leave the Mac, never the conversation or your profile. Offline, she answers from what she knows and says she couldn't verify. Sources appear as chips under her reply.")
             }
             Section("Tabs") {
                 Stepper("Max tabs per request: \(prefs.maxTabs)", value: $prefs.maxTabs, in: 1...30)
                 Stepper("Ask first above: \(prefs.confirmTabs) tabs", value: $prefs.confirmTabs, in: 1...30)
-                Text("For research, Aria can open several sites at once (\"open LinkedIn, Seek and Indeed\", \"open the top 5 results\", \"open the sources\"), each in a new tab, in order.")
+                Text("For research, \(AssistantName.current) can open several sites at once (\"open LinkedIn, Seek and Indeed\", \"open the top 5 results\", \"open the sources\"), each in a new tab, in order.")
                     .font(.callout).foregroundStyle(.secondary)
             }
             SearchBackendSection()
             Section("Research") {
-                Text("Ask Aria to research something (\"research whether…\", \"compare…\") and she plans a few searches, reads 5 to 10 pages at once, and answers with the sites she used, noting where they disagree. It takes about 20 to 30 seconds; say anything to interrupt. Ask for deep research for a longer written brief you can save. The sources and quotes are kept in the session note.")
+                Text("Ask \(AssistantName.current) to research something (\"research whether…\", \"compare…\") and she plans a few searches, reads 5 to 10 pages at once, and answers with the sites she used, noting where they disagree. It takes about 20 to 30 seconds; say anything to interrupt. Ask for deep research for a longer written brief you can save. The sources and quotes are kept in the session note.")
                     .foregroundStyle(.secondary)
             }
             Section("Browser and exports") {
-                Text("Aria can open links, read public pages, pull tables and video transcripts, and save them to Documents › Air Exports. She can't log in, fill in forms, buy, post or download files.")
+                Text("\(AssistantName.current) can open links, read public pages, pull tables and video transcripts, and save them to Documents › Air Exports. She can't log in, fill in forms, buy, post or download files.")
                     .foregroundStyle(.secondary)
                 Button("Open Air Exports Folder") {
                     let u = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Documents/Air Exports")
@@ -345,7 +345,7 @@ struct SearchBackendSection: View {
         } footer: {
             Text(backend == .duckduckgo
                  ? "The default. Wikipedia is used as one source among many. Reputable sites are preferred and every source shows its site."
-                 : "If this backend fails, Aria falls back to DuckDuckGo. The key is stored only on this Mac, readable only by you.")
+                 : "If this backend fails, \(AssistantName.current) falls back to DuckDuckGo. The key is stored only on this Mac, readable only by you.")
         }
         .onAppear(perform: load)
         .onChange(of: backend) { _, _ in save() }
@@ -422,7 +422,7 @@ struct VisionPrivacySection: View {
     @AppStorage("airVisionExcluded") private var excluded = ScreenLook.defaultExcluded.joined(separator: ", ")
     var body: some View {
         Section {
-            Toggle("Let Aria look at the screen or an image when I ask", isOn: $enabled)
+            Toggle("Let \(AssistantName.current) look at the screen or an image when I ask", isOn: $enabled)
             Toggle("Never look at Messages", isOn: $excludeMessages).disabled(!enabled)
             VStack(alignment: .leading, spacing: 4) {
                 Text("Never look at these apps")
@@ -433,7 +433,7 @@ struct VisionPrivacySection: View {
         } header: {
             Text("Screen and images")
         } footer: {
-            Text("Only on request, never in the background. A red \"Looking at your screen\" badge shows while Aria captures. Excluded apps are refused, or hidden from full-screen captures. Images are read by the local Qwen3.5 9B model (loaded only for these questions), never sent online, and deleted right after unless you say \"save this screenshot\". The note records only which app and window were looked at. Password fields show as dots on screen, so their contents are never captured.")
+            Text("Only on request, never in the background. A red \"Looking at your screen\" badge shows while \(AssistantName.current) captures. Excluded apps are refused, or hidden from full-screen captures. Images are read by the local Qwen3.5 9B model (loaded only for these questions), never sent online, and deleted right after unless you say \"save this screenshot\". The note records only which app and window were looked at. Password fields show as dots on screen, so their contents are never captured.")
         }
     }
 }
@@ -475,9 +475,9 @@ struct MemorySettings: View {
                     Button("Open Air Index") { Vault.open(Vault.indexURL) }
                 }
             } header: {
-                Text("What Aria remembers")
+                Text("What \(AssistantName.current) remembers")
             } footer: {
-                Text("After each conversation Aria adds a summary to the note and new facts to Profile.md: goals, preferences, decisions, corrections and open threads. She never deletes lines there, so your edits win. At the start of a conversation she reads the profile and the three most recent summaries.")
+                Text("After each conversation \(AssistantName.current) adds a summary to the note and new facts to Profile.md: goals, preferences, decisions, corrections and open threads. She never deletes lines there, so your edits win. At the start of a conversation she reads the profile and the three most recent summaries.")
             }
         }
     }
@@ -535,7 +535,7 @@ struct ScreenAwarenessSection: View {
         } header: {
             Text("Live screen")
         } footer: {
-            Text("On request: say “watch my screen” (or use the menu bar) and Aria keeps a light, text-only sense of the front window until you say “stop watching”. Always aware: this runs whenever a conversation is live, so “what's this?” just works; it pauses when the conversation ends or after 10 minutes without changes. Either way: excluded apps are never captured, only the window's text is read on this Mac, nothing goes online, frames are kept in memory only, and the session note records just “watched: app, window”.")
+            Text("On request: say “watch my screen” (or use the menu bar) and \(AssistantName.current) keeps a light, text-only sense of the front window until you say “stop watching”. Always aware: this runs whenever a conversation is live, so “what's this?” just works; it pauses when the conversation ends or after 10 minutes without changes. Either way: excluded apps are never captured, only the window's text is read on this Mac, nothing goes online, frames are kept in memory only, and the session note records just “watched: app, window”.")
         }
     }
 }
@@ -565,11 +565,11 @@ struct AssistantSettings: View {
                 LabeledContent("People", value: "The People note in your vault")
                 LabeledContent("History", value: "Vault folder Assistant, and Assistant log.md")
             } header: { Text("Where things go") } footer: {
-                Text("Aria shows one card with everything she's about to file; nothing is filed until you say OK. Ideas need permission for Air to use Notes the first time.")
+                Text("\(AssistantName.current) shows one card with everything she's about to file; nothing is filed until you say OK. Ideas need permission for Air to use Notes the first time.")
             }
             Section {
                 if rules.isEmpty {
-                    Text("None yet. When you correct where something goes, Aria remembers it here.").foregroundStyle(.secondary)
+                    Text("None yet. When you correct where something goes, \(AssistantName.current) remembers it here.").foregroundStyle(.secondary)
                 }
                 ForEach(rules, id: \.self) { r in
                     HStack {

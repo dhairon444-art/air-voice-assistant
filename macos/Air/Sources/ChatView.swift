@@ -78,7 +78,7 @@ struct ChatView: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 14) {
                         if web.turns.isEmpty {
-                            Text("Type to Aria. Same personality, memory and tools as voice; the model is \(ChatModel.all.first { $0.id == prefs.chatModel }?.name ?? prefs.chatModel).")
+                            Text("Type to \(AssistantName.current). Same personality, memory and tools as voice; the model is \(ChatModel.all.first { $0.id == prefs.chatModel }?.name ?? prefs.chatModel).")
                                 .foregroundStyle(.secondary).padding(.top, 30)
                         }
                         ForEach(web.turns) { t in
@@ -145,7 +145,7 @@ struct ChatView: View {
             HStack(alignment: .bottom, spacing: 8) {
                 Button { attach() } label: { Image(systemName: "paperclip") }
                     .buttonStyle(.borderless).help("Attach an image").padding(.bottom, 6)
-                TextField("Message Aria", text: $draft, axis: .vertical)
+                TextField("Message \(AssistantName.current)", text: $draft, axis: .vertical)
                     .textFieldStyle(.plain)
                     .lineLimit(1...8)
                     .padding(10)

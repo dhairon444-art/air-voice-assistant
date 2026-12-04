@@ -174,7 +174,7 @@ struct CloudModelsSection: View {
                 .padding(.vertical, 2)
             }
         } header: { Text("Cloud models") } footer: {
-            Text("Local is always the default. A cloud model can be the heavy brain; Aria asks before each use (\"Use Claude for this?\"), marks replies that used it, and falls back to local when offline. Keys stay in the Keychain.")
+            Text("Local is always the default. A cloud model can be the heavy brain; \(AssistantName.current) asks before each use (\"Use Claude for this?\"), marks replies that used it, and falls back to local when offline. Keys stay in the Keychain.")
         }
         Section {
             Toggle("Allow sending my profile (Profile.md)", isOn: $allowProfile)

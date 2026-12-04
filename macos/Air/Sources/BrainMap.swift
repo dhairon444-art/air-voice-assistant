@@ -33,7 +33,7 @@ struct BrainMapSettings: View {
                     memory
                     if changed {
                         HStack {
-                            Button("Restart Aria with this map") { restart() }
+                            Button("Restart \(AssistantName.current) with this map") { restart() }
                                 .buttonStyle(.borderedProminent).disabled(resident > limit || web.live)
                             Button("Undo") { revert() }
                             if web.live { Text("End the conversation first.").font(.caption).foregroundStyle(.secondary) }
@@ -44,7 +44,7 @@ struct BrainMapSettings: View {
                     Text("For questions the thinker answers, it reasons silently first (adds about 10 to 15 seconds to those turns). Chat and simple actions are never slowed down.")
                         .font(.caption).foregroundStyle(.secondary)
                     Toggle("Show thinking", isOn: $prefs.showThinking)
-                    Text("A panel on the Talk screen shows Aria's reasoning and what she did; it's also saved, collapsed, in the session note.")
+                    Text("A panel on the Talk screen shows \(AssistantName.current)'s reasoning and what she did; it's also saved, collapsed, in the session note.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 .padding(20)
@@ -177,7 +177,7 @@ struct BrainMapSettings: View {
                 Label("Too heavy: this leaves under \(Int(AriaModels.headroomGB)) GB for macOS and your apps. Pick a smaller model.",
                       systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.red)
             } else if let h = heavyGB, used + h > AriaModels.budgetGB - 2 {
-                Label("The heavy brain won't fit next to the thinker; Aria will unload the thinker while it runs.",
+                Label("The heavy brain won't fit next to the thinker; \(AssistantName.current) will unload the thinker while it runs.",
                       systemImage: "info.circle").font(.caption).foregroundStyle(.orange)
             }
         }
@@ -218,7 +218,7 @@ extension AriaModels {
     /// Why this model can't take this role (nil: it can).
     static func refuse(_ id: String, for role: ModelRole, talker: String, thinker: String) -> String? {
         if let c = CloudRef(id) {
-            return role == .heavy ? nil : "\(c.provider.short) is a cloud model: it can only be the heavy brain, and Aria asks before each use."
+            return role == .heavy ? nil : "\(c.provider.short) is a cloud model: it can only be the heavy brain, and \(AssistantName.current) asks before each use."
         }
         guard let m = model(id) else { return "Air hasn't been tested with this model yet." }
         guard m.installed else { return "\(m.name) isn't installed." }

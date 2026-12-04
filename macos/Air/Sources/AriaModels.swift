@@ -18,7 +18,7 @@ enum ModelRole: String, CaseIterable, Identifiable {
         switch self {
         case .talker: return "The voice you hear: conversation and simple actions, fast."
         case .thinker: return "Deep answers, research and multi-step plans. It works behind the talker and speaks in the same voice."
-        case .heavy: return "Claude or Gemini in the cloud, used only for big tasks and only after Aria asks."
+        case .heavy: return "Claude or Gemini in the cloud, used only for big tasks and only after \(AssistantName.current) asks."
         }
     }
     var key: String { "airModel." + rawValue }

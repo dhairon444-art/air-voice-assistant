@@ -185,7 +185,8 @@ class Engine:
                 "route": next((l[10:] for l in self.lines if l.startswith("AIR_ROUTE ")), ""),
                 "first_audio": next((float(m.group(1)) for l in self.lines
                                      if (m := re.search(r"end-of-speech to first audio ([\d.]+)s", l))), None),
-                "latency": next((l[12:] for l in self.lines if l.startswith("AIR_LATENCY ")), "")}
+                "latency": next((l[12:] for l in self.lines if l.startswith("AIR_LATENCY ")), ""),
+                "events": events}
 
     async def stop(self):
         if self.proc and self.proc.returncode is None:
