@@ -163,6 +163,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        // Juno keeps running without its window (notch island, menu bar). Utilities that quit apps with
+        // no open windows send a quit Apple Event; refuse those while the window is closed. Logout, restart
+        // and shutdown, the Dock, Finder, Activity Monitor, scripts, ⌘Q and the menu bar Quit still quit.
+        if let ev = NSAppleEventManager.shared().currentAppleEvent, !window.isVisible,
+           let pid = ev.attributeDescriptor(forKeyword: AEKeyword(keySenderPIDAttr))?.int32Value,
+           pid != ProcessInfo.processInfo.processIdentifier,
+           let sender = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier,
+           !["com.apple.loginwindow", "com.apple.dock", "com.apple.finder", "com.apple.ActivityMonitor",
+             "com.apple.systemuiserver", "com.apple.controlcenter"].contains(sender),
+           statusItem != nil || IslandController.enabled {
+            FileHandle.standardError.write(Data("Juno: ignored a quit request from \(sender) (no window open by design)\n".utf8))
+            return .terminateCancel
+        }
         // Close any sheet or open panel first so nothing can veto quitting.
         for w in NSApp.windows { if let sheet = w.attachedSheet { w.endSheet(sheet) } }
         if NSApp.modalWindow != nil { NSApp.abortModal() }
