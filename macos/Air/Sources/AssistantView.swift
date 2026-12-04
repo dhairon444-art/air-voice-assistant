@@ -1,4 +1,5 @@
 import AppKit
+import EventKit
 import SwiftUI
 
 // MARK: data
@@ -63,6 +64,45 @@ final class AssistantStore: ObservableObject {
     }
     private var timer: Timer?
     var onCheckinDue: ((String) -> Void)?
+    /// Calendar events for today and the next six days (the Day panel's timeline).
+    @Published private(set) var events: [DayEvent] = []
+    private var changeObserver: Any?
+    private var pendingReload: DispatchWorkItem?
+
+    /// Two-way sync with Reminders and Calendar: anything changed anywhere (iPhone, the Reminders app,
+    /// Calendar, or Juno) arrives as EventKit's change notification and the lists reload (debounced, no polling).
+    /// Items are keyed by their EventKit identifier, so nothing is ever duplicated.
+    func startLiveSync() {
+        guard changeObserver == nil else { return }
+        changeObserver = NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.scheduleReload() }
+        }
+        Task { await reload() }
+    }
+
+    private func scheduleReload() {
+        pendingReload?.cancel()
+        let w = DispatchWorkItem { [weak self] in Task { await self?.reload() } }
+        pendingReload = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: w)
+    }
+
+    func complete(_ id: String, done: Bool = true) async {
+        if done, let i = tasks.firstIndex(where: { $0.id == id }) { tasks.remove(at: i) }   // instant feedback
+        let r = await ToolRunner.shared.run(name: "assistant_set_done", args: ["reminder_id": id, "done": done])
+        if (r["ok"] as? Bool) != true { lastError = r["error"] as? String; await reload() }
+    }
+
+    func rename(_ id: String, to title: String) async {
+        let r = await ToolRunner.shared.run(name: "assistant_rename", args: ["reminder_id": id, "title": title])
+        if (r["ok"] as? Bool) == true, let i = tasks.firstIndex(where: { $0.id == id }) { tasks[i].title = title } else { lastError = r["error"] as? String }
+    }
+
+    func delete(_ id: String) async {
+        if let i = tasks.firstIndex(where: { $0.id == id }) { tasks.remove(at: i) }
+        let r = await ToolRunner.shared.run(name: "delete_reminder", args: ["reminder_id": id])
+        if (r["ok"] as? Bool) != true { lastError = r["error"] as? String; await reload() }
+    }
 
     private let iso: DateFormatter = {
         let f = DateFormatter()
@@ -78,7 +118,17 @@ final class AssistantStore: ObservableObject {
         guard (r["ok"] as? Bool) == true else { lastError = r["error"] as? String; return }
         lastError = nil
         let map = areas
-        tasks = ((r["reminders"] as? [[String: Any]]) ?? []).map { d in
+        let ev = await ToolRunner.shared.run(name: "assistant_week_events", args: [:])
+        events = ((ev["events"] as? [[String: Any]]) ?? []).compactMap { d in
+            guard let id = d["id"] as? String, let st = (d["start"] as? String).flatMap({ iso.date(from: $0) }) else { return nil }
+            return DayEvent(id: id, title: (d["title"] as? String) ?? "", start: st, end: (d["end"] as? String).flatMap { iso.date(from: $0) },
+                            allDay: (d["all_day"] as? Bool) ?? false, calendar: (d["calendar"] as? String) ?? "")
+        }
+        var seen = Set<String>()
+        tasks = ((r["reminders"] as? [[String: Any]]) ?? []).filter { d in
+            guard let id = d["id"] as? String else { return false }
+            return seen.insert(id).inserted     // one row per EventKit item
+        }.map { d in
             let id = (d["id"] as? String) ?? UUID().uuidString
             let title = (d["title"] as? String) ?? ""
             return OpenTask(id: id, title: title, list: (d["list"] as? String) ?? "",
@@ -150,6 +200,15 @@ final class AssistantStore: ObservableObject {
     func setCheckin(_ kind: String, _ time: String) {
         if kind == "brief" { briefTime = time } else { wrapupTime = time }
     }
+}
+
+struct DayEvent: Identifiable, Equatable {
+    let id: String
+    let title: String
+    let start: Date
+    let end: Date?
+    let allDay: Bool
+    let calendar: String
 }
 
 // MARK: the window
@@ -465,7 +524,10 @@ struct TaskRow: View {
     let task: OpenTask
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: task.priority == 1 ? "exclamationmark.circle" : "circle").foregroundStyle(.secondary)
+            Button { Task { await store.complete(task.id) } } label: {
+                Image(systemName: task.priority == 1 ? "exclamationmark.circle" : "circle").foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain).help("Mark as done (also in Reminders)")
             VStack(alignment: .leading, spacing: 1) {
                 Text(task.title).font(.callout).lineLimit(2)
                 Text(task.list + (task.due.map { " · " + DateFormatter.localizedString(from: $0, dateStyle: .short, timeStyle: .short) } ?? ""))
@@ -476,6 +538,14 @@ struct TaskRow: View {
                 ForEach(LifeArea.allCases) { a in Button(a.rawValue) { store.setArea(task.id, a) } }
             } label: { AreaChip(area: LifeArea.of(task.area)) }
                 .menuStyle(.borderlessButton).fixedSize().help("Life area (auto-tagged; click to change)")
+        }
+        .contextMenu {
+            Button("Mark as done") { Task { await store.complete(task.id) } }
+            Button("Move to tomorrow") { Task { await store.reschedule(task.id, to: TaskBoard.date(for: "Tomorrow")) } }
+            Button("Move to next week") { Task { await store.reschedule(task.id, to: TaskBoard.date(for: "This week")) } }
+            Button("Clear the date") { Task { await store.reschedule(task.id, to: nil) } }
+            Divider()
+            Button("Delete", role: .destructive) { Task { await store.delete(task.id) } }
         }
     }
 }

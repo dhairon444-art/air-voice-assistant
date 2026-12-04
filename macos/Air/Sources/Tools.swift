@@ -65,6 +65,9 @@ final class ToolRunner {
             case "assistant_open": return try await openReminders()
             case "assistant_cleanup_test": return try await cleanupTest()
             case "assistant_reschedule": return try await reschedule(str(args, "reminder_id"), args["due"] as? String)
+            case "assistant_rename": return try await renameReminder(str(args, "reminder_id"), str(args, "title"))
+            case "assistant_set_done": return try await setDone(str(args, "reminder_id"), (args["done"] as? Bool) ?? true)
+            case "assistant_week_events": return try await weekEvents()
             // files
             case "find_files": return try findFiles(str(args, "query"))
             case "read_file": return try readFile(str(args, "path"))
@@ -468,6 +471,32 @@ final class ToolRunner {
         let notes: String
         do { notes = try await osa(script) } catch { notes = "error: \(error.localizedDescription)" }
         return ok("Deleted \(n) test reminders and events, \(notes.trimmingCharacters(in: .whitespacesAndNewlines)) test notes")
+    }
+
+    private func renameReminder(_ id: String, _ title: String) async throws -> Result {
+        try await access(.reminder)
+        guard let r = store.calendarItem(withIdentifier: id) as? EKReminder else { throw ToolError("I couldn't find that reminder.") }
+        r.title = title
+        try store.save(r, commit: true)
+        return ok("Renamed")
+    }
+
+    private func setDone(_ id: String, _ done: Bool) async throws -> Result {
+        try await access(.reminder)
+        guard let r = store.calendarItem(withIdentifier: id) as? EKReminder else { throw ToolError("I couldn't find that reminder.") }
+        r.isCompleted = done
+        try store.save(r, commit: true)
+        return ok(done ? "Done" : "Reopened")
+    }
+
+    /// Calendar for the Day panel: today and the next six days.
+    private func weekEvents() async throws -> Result {
+        try await access(.event)
+        let start = Calendar.current.startOfDay(for: Date())
+        let end = start.addingTimeInterval(7 * 86400)
+        let evs = store.events(matching: store.predicateForEvents(withStart: start, end: end, calendars: nil))
+            .sorted { $0.startDate < $1.startDate }
+        return ok("\(evs.count) events", ["events": evs.prefix(200).map(eventItem)])
     }
 
     /// Board drag and drop: a new due date (nil or "" clears it).

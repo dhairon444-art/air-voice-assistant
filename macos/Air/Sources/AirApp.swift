@@ -47,6 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             Task { await AssistantStore.shared.reload() }
         }
         AssistantStore.shared.startCheckins()
+        AssistantStore.shared.startLiveSync()
         // Test hooks (launch arguments only).
         let ud = UserDefaults.standard
         if ud.bool(forKey: "AirCloseTalk") {
