@@ -123,7 +123,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func conversationWindowClosed(_ n: Notification) {
         DispatchQueue.main.async { [weak self] in
-            guard let self, self.statusItem == nil else { return }
+            guard let self, self.statusItem == nil, !IslandController.enabled,
+                  UserDefaults.standard.object(forKey: "airShowInDock") as? Bool ?? true else { return }
             if !self.window.isVisible && !(self.assistantWindow?.isVisible ?? false) && self.settingsWindow?.isVisible != true {
                 NSApp.terminate(nil)
             }
@@ -383,9 +384,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: global hotkey and menu bar icon
 
+    func prefsChangedQuickAccess() { applyQuickAccess() }
+
     private func applyQuickAccess() {
         if prefs.globalHotkey { registerHotKey() } else { unregisterHotKey() }
-        if prefs.menuBarIcon { installStatusItem() } else if let s = statusItem {
+        let dockHidden = !(UserDefaults.standard.object(forKey: "airShowInDock") as? Bool ?? true)
+        if prefs.menuBarIcon || dockHidden { installStatusItem() } else if let s = statusItem {
             NSStatusBar.system.removeStatusItem(s); statusItem = nil
         }
     }
@@ -430,15 +434,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func installStatusItem() {
         guard statusItem == nil else { return }
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.image = NSImage(systemSymbolName: "waveform.circle", accessibilityDescription: "Air")
-        let menu = NSMenu()
-        menu.delegate = self
-        item.menu = menu
+        item.button?.image = IconArt.menuBarGlyph()
+        item.button?.image?.accessibilityDescription = AssistantName.current
+        // Left click: the compact panel (Juno without the window). Right click: the menu.
+        item.button?.target = self
+        item.button?.action = #selector(statusClicked(_:))
+        item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        item.button?.toolTip = AssistantName.current
+        statusMenu.delegate = self
         statusItem = item
     }
 
+    private let statusMenu = NSMenu()
+    private lazy var statusPopover: NSPopover = {
+        let p = NSPopover()
+        p.behavior = .transient
+        p.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let root = JunoCompactPanel(openJuno: { [weak self] in self?.statusPopover.performClose(nil); self?.showTalk() })
+            .environmentObject(web).environmentObject(prefs)
+            .frame(width: 420)
+            .background(Mono.bg)
+        p.contentViewController = NSHostingController(rootView: root)
+        return p
+    }()
+
+    @objc private func statusClicked(_ sender: NSStatusBarButton) {
+        if NSApp.currentEvent?.type == .rightMouseUp || NSApp.currentEvent?.modifierFlags.contains(.control) == true {
+            statusItem?.menu = statusMenu
+            sender.performClick(nil)
+            statusItem?.menu = nil
+        } else if statusPopover.isShown {
+            statusPopover.performClose(nil)
+        } else {
+            wakeEngine()
+            statusPopover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
+        }
+    }
+
     func menuNeedsUpdate(_ menu: NSMenu) {
-        guard menu === statusItem?.menu else { return }
+        guard menu === statusMenu else { return }
         menu.removeAllItems()
         if web.live {
             menu.addItem(withTitle: web.paused ? "Resume" : "Pause", action: #selector(togglePause), keyEquivalent: "").target = self
@@ -452,7 +486,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         ws.isEnabled = web.live
         let mm = menu.addItem(withTitle: "Mute Microphone", action: #selector(toggleMicMute), keyEquivalent: "")
         mm.target = self; mm.state = web.micMuted ? .on : .off
-        let mv = menu.addItem(withTitle: "Mute Aria's Voice", action: #selector(toggleVoiceMute), keyEquivalent: "")
+        let mv = menu.addItem(withTitle: "Mute \(AssistantName.current)'s Voice", action: #selector(toggleVoiceMute), keyEquivalent: "")
         mv.target = self; mv.state = web.voiceMuted ? .on : .off
         menu.addItem(.separator())
         let vItem = NSMenuItem(title: "Voice", action: nil, keyEquivalent: "")
@@ -465,12 +499,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         vItem.submenu = vMenu
         menu.addItem(vItem)
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Open Air", action: #selector(showTalk), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Open \(AssistantName.current)", action: #selector(showTalk), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Assistant Mode", action: #selector(openAssistant), keyEquivalent: "").target = self
         menu.addItem(withTitle: "History", action: #selector(showHistory), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Settings…", action: #selector(openSettingsMenu), keyEquivalent: "").target = self
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Quit Air", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
+        menu.addItem(withTitle: "Quit \(AssistantName.current)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
     }
 
     // MARK: misc
@@ -502,7 +536,8 @@ struct AirMain {
         let app = NSApplication.shared
         let delegate = AppDelegate()
         app.delegate = delegate
-        app.setActivationPolicy(.regular)
+        // Settings > Appearance > Show in the Dock (off: menu bar and notch only).
+        app.setActivationPolicy((UserDefaults.standard.object(forKey: "airShowInDock") as? Bool ?? true) ? .regular : .accessory)
         app.mainMenu = buildMenu(delegate)
         withExtendedLifetime(delegate) { app.run() }
     }

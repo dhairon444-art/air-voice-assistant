@@ -351,6 +351,12 @@ final class WebController: NSObject, ObservableObject, WKUIDelegate, WKNavigatio
         guard live, !t.isEmpty else { return }
         js("window.airSay && window.airSay(\(Self.json(["t": t]))['t'])")
     }
+    /// A typed turn from anywhere (the island, the menu bar panel): starts a conversation first if needed.
+    func sayOrStart(_ text: String) {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return }
+        if live { say(t) } else { autoSay = t; start() }
+    }
     func stop() { js("window.airStop && window.airStop()") }
     func toggle() { live ? stop() : start() }
     func setPaused(_ on: Bool) {

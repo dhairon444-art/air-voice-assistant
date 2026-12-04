@@ -4,11 +4,12 @@ import SwiftUI
 /// Air's three colour themes (Settings › Appearance). Each one tints the controls, the orb and the
 /// logo, and swaps the Dock icon while Air runs.
 enum AirTheme: String, CaseIterable, Identifiable {
-    case aurora, ember, lagoon
+    case mono, aurora, ember, lagoon
     var id: String { rawValue }
 
     var name: String {
         switch self {
+        case .mono: return "Monochrome"
         case .aurora: return "Aurora"
         case .ember: return "Ember"
         case .lagoon: return "Lagoon"
@@ -16,6 +17,7 @@ enum AirTheme: String, CaseIterable, Identifiable {
     }
     var blurb: String {
         switch self {
+        case .mono: return "Greys only; the accent is the text colour."
         case .aurora: return "Cyan, violet and pink. The original."
         case .ember: return "Warm coral, amber and rose."
         case .lagoon: return "Calm green, teal and sky blue."
@@ -24,6 +26,7 @@ enum AirTheme: String, CaseIterable, Identifiable {
     /// Gradient stops, top-left to bottom-right (sRGB).
     var stops: [(Double, Double, Double)] {
         switch self {
+        case .mono: return [(0.93, 0.93, 0.94), (0.55, 0.55, 0.57), (0.20, 0.20, 0.21)]
         case .aurora: return [(0.22, 0.74, 0.97), (0.49, 0.36, 1.00), (0.96, 0.45, 0.71)]
         case .ember: return [(1.00, 0.72, 0.28), (0.98, 0.42, 0.33), (0.86, 0.25, 0.52)]
         case .lagoon: return [(0.38, 0.88, 0.55), (0.10, 0.70, 0.70), (0.20, 0.50, 0.95)]
@@ -31,14 +34,15 @@ enum AirTheme: String, CaseIterable, Identifiable {
     }
     var colors: [Color] { stops.map { Color(.sRGB, red: $0.0, green: $0.1, blue: $0.2) } }
     var nsColors: [NSColor] { stops.map { NSColor(srgbRed: $0.0, green: $0.1, blue: $0.2, alpha: 1) } }
-    /// The control tint: the middle stop, readable on light and dark backgrounds.
-    var accent: Color { colors[1] }
+    /// The control tint: the text colour in Monochrome; otherwise the middle stop.
+    var accent: Color { self == .mono ? Mono.text : colors[1] }
 
-    static var current: AirTheme { AirTheme(rawValue: UserDefaults.standard.string(forKey: "airTheme") ?? "") ?? .aurora }
+    /// Juno is monochrome (the colour themes are kept only so older settings still read).
+    static var current: AirTheme { .mono }
 }
 
 private struct AirThemeKey: EnvironmentKey {
-    static let defaultValue: AirTheme = .aurora
+    static let defaultValue: AirTheme = .mono
 }
 
 private struct AmoledKey: EnvironmentKey {
@@ -62,7 +66,7 @@ struct Themed: ViewModifier {
     @AppStorage("airTheme") private var themeID = AirTheme.aurora.rawValue
     @AppStorage("airBackground") private var background = "theme"
     func body(content: Content) -> some View {
-        let theme = AirTheme(rawValue: themeID) ?? .aurora
+        let theme = AirTheme.mono
         let amoled = background == "amoled"
         content
             .environment(\.airTheme, theme)
@@ -111,6 +115,25 @@ extension View {
     func airThemed() -> some View { modifier(Themed()) }
 }
 
+/// Monochrome tokens (dark and light follow the window's appearance). Greys only; accent = text.
+enum Mono {
+    private static func dyn(_ dark: CGFloat, _ light: CGFloat) -> Color {
+        Color(nsColor: NSColor(name: nil) { a in
+            NSColor(white: a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light, alpha: 1)
+        })
+    }
+    static let bg = dyn(0x0A / 255, 0xFA / 255)
+    static let surface = dyn(0x12 / 255, 1)
+    static let raised = dyn(0x1A / 255, 0xF2 / 255)
+    static let line = dyn(0x26 / 255, 0xE4 / 255)
+    static let text = dyn(0xED / 255, 0x11 / 255)
+    static let muted = dyn(0x8A / 255, 0x6B / 255)
+    static let faint = dyn(0x5A / 255, 0xA3 / 255)
+    static let you = dyn(0x1F / 255, 0xEC / 255)
+    static let hover = dyn(0x1C / 255, 0xEF / 255)
+    static let sel = dyn(0x23 / 255, 0xE9 / 255)
+}
+
 /// Light/dark: follow the system, or force one (Settings › Appearance).
 enum AppearanceMode: String, CaseIterable, Identifiable {
     case system, light, dark
@@ -136,71 +159,66 @@ enum AppearanceMode: String, CaseIterable, Identifiable {
 /// The Air logo: a glassy rounded square in the theme's gradient with a bold breeze mark. Drawn in
 /// code, so the app icon (make_icon) and the in-app logo are the same artwork.
 enum IconArt {
+    /// Juno's icon: a black squircle with one white wave (flat, one rise and fall, flat). Same for every theme.
     static func draw(theme: AirTheme, size: CGFloat, inset fullBleed: Bool = false) {
         let s = size / 1024
         let inset: CGFloat = fullBleed ? 0 : 100 * s
         let rect = NSRect(x: inset, y: inset, width: size - 2 * inset, height: size - 2 * inset)
-        let radius = (fullBleed ? 230 : 185) * s
+        let w = rect.width, h = rect.height
+        let radius = w * 0.229
         let shape = NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius)
         let ctx = NSGraphicsContext.current!
-
         if !fullBleed {
             ctx.saveGraphicsState()
             let shadow = NSShadow()
-            shadow.shadowColor = NSColor.black.withAlphaComponent(0.28)
+            shadow.shadowColor = NSColor.black.withAlphaComponent(0.3)
             shadow.shadowBlurRadius = 28 * s
             shadow.shadowOffset = NSSize(width: 0, height: -12 * s)
             shadow.set()
-            NSColor.white.setFill()
+            NSColor.black.setFill()
             shape.fill()
             ctx.restoreGraphicsState()
         }
-        NSGradient(colors: theme.nsColors)!.draw(in: shape, angle: -55)
-
-        ctx.saveGraphicsState()
-        shape.addClip()
-        // Glass: a soft light from the top left and a gentle shade at the bottom.
-        NSGradient(colors: [NSColor.white.withAlphaComponent(0.42), NSColor.white.withAlphaComponent(0)])!
-            .draw(fromCenter: NSPoint(x: rect.minX + rect.width * 0.25, y: rect.maxY - rect.height * 0.12), radius: 0,
-                  toCenter: NSPoint(x: rect.minX + rect.width * 0.25, y: rect.maxY - rect.height * 0.12),
-                  radius: rect.width * 0.75, options: [])
-        NSGradient(colors: [NSColor.black.withAlphaComponent(0), NSColor.black.withAlphaComponent(0.16)])!
-            .draw(in: rect, angle: -90)
-
-        // The mark: three flowing breeze strokes, large and centred.
-        let w = rect.width, h = rect.height
-        let strokes: [(y: CGFloat, amp: CGFloat, width: CGFloat, from: CGFloat, to: CGFloat, alpha: CGFloat, phase: CGFloat)] = [
-            (0.66, 0.060, 0.085, 0.14, 0.86, 1.00, 0.0),
-            (0.47, 0.070, 0.070, 0.10, 0.80, 0.88, 0.9),
-            (0.30, 0.050, 0.055, 0.22, 0.90, 0.72, 1.8),
-        ]
-        for st in strokes {
-            let path = NSBezierPath()
-            let steps = 80
-            for i in 0...steps {
-                let u = CGFloat(i) / CGFloat(steps)
-                let x = rect.minX + w * (st.from + (st.to - st.from) * u)
-                let y = rect.minY + h * st.y + h * st.amp * sin(u * 2 * .pi * 1.05 + st.phase)
-                if i == 0 { path.move(to: NSPoint(x: x, y: y)) } else { path.line(to: NSPoint(x: x, y: y)) }
-            }
-            path.lineWidth = w * st.width
-            path.lineCapStyle = .round
-            path.lineJoinStyle = .round
-            ctx.saveGraphicsState()
-            let glow = NSShadow()
-            glow.shadowColor = NSColor.black.withAlphaComponent(0.18)
-            glow.shadowBlurRadius = 18 * s
-            glow.shadowOffset = NSSize(width: 0, height: -6 * s)
-            glow.set()
-            NSColor.white.withAlphaComponent(st.alpha).setStroke()
-            path.stroke()
-            ctx.restoreGraphicsState()
-        }
-        ctx.restoreGraphicsState()
-        // A thin bright rim for the glass edge.
-        NSColor.white.withAlphaComponent(0.35).setStroke()
-        shape.lineWidth = 3 * s
+        NSGradient(colors: [NSColor(white: 0x2a / 255, alpha: 1), NSColor(white: 0x05 / 255, alpha: 1)])!.draw(in: shape, angle: -90)
+        NSColor(white: 0x3a / 255, alpha: 1).setStroke()
+        shape.lineWidth = max(1, w / 96)
         shape.stroke()
+        // The wave, from the 100-unit design (M20 58 L36 58 C44 58 44 30 52 30 C60 30 58 70 66 70 C71 70 72 58 80 58).
+        func p(_ x: CGFloat, _ y: CGFloat) -> NSPoint {
+            NSPoint(x: rect.minX + (x - 2) / 96 * w, y: rect.maxY - (y - 2) / 96 * h)
+        }
+        let wave = NSBezierPath()
+        wave.move(to: p(20, 58))
+        wave.line(to: p(36, 58))
+        wave.curve(to: p(52, 30), controlPoint1: p(44, 58), controlPoint2: p(44, 30))
+        wave.curve(to: p(66, 70), controlPoint1: p(60, 30), controlPoint2: p(58, 70))
+        wave.curve(to: p(80, 58), controlPoint1: p(71, 70), controlPoint2: p(72, 58))
+        wave.lineWidth = 5 / 96 * w
+        wave.lineCapStyle = .round
+        wave.lineJoinStyle = .round
+        NSColor.white.setStroke()
+        wave.stroke()
+    }
+
+    /// The menu bar glyph: the same wave as a one-colour template (macOS tints it for light and dark bars).
+    static func menuBarGlyph() -> NSImage {
+        let img = NSImage(size: NSSize(width: 22, height: 15), flipped: true) { r in
+            let sx = r.width / 24, sy = r.height / 16
+            func p(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: x * sx, y: y * sy) }
+            let wave = NSBezierPath()
+            wave.move(to: p(1, 10)); wave.line(to: p(6, 10))
+            wave.curve(to: p(11, 3), controlPoint1: p(8, 10), controlPoint2: p(8, 3))
+            wave.curve(to: p(16, 14), controlPoint1: p(14, 3), controlPoint2: p(13, 14))
+            wave.curve(to: p(23, 10), controlPoint1: p(18, 14), controlPoint2: p(18, 10))
+            wave.lineWidth = 1.7
+            wave.lineCapStyle = .round
+            wave.lineJoinStyle = .round
+            NSColor.black.setStroke()
+            wave.stroke()
+            return true
+        }
+        img.isTemplate = true
+        return img
     }
 
     static func image(theme: AirTheme, size: CGFloat, fullBleed: Bool = false) -> NSImage {
@@ -223,8 +241,7 @@ enum IconArt {
 
     /// The bundle icon is Aurora; other themes show their own icon in the Dock while Air runs.
     @MainActor static func applyDockIcon() {
-        let t = AirTheme.current
-        NSApp.applicationIconImage = t == .aurora ? nil : image(theme: t, size: 512)
+        NSApp.applicationIconImage = nil   // one icon for every theme: the bundle's
     }
 }
 

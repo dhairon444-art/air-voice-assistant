@@ -8,10 +8,15 @@ import SwiftUI
 /// expands on hover with the last captions and quick controls, and drops down tool confirmations.
 @MainActor
 final class IslandController: ObservableObject {
-    enum Mode: Equatable { case hidden, pill, dot, expanded, confirm }
+    enum Mode: Equatable { case hidden, rest, pill, dot, expanded, remark, confirm }
 
     @Published private(set) var mode: Mode = .hidden
     @Published var hovering = false { didSet { refresh() } }
+    /// The type field in the compact panel has focus: stay open.
+    @Published var typing = false { didSet { refresh() } }
+    /// A reply or remark arrived while the main window is away: show it as a caption for a moment.
+    private var remarkUntil = Date.distantPast
+    private var lastCaption = ""
     /// Air's main window is on screen (then the Island's tiny orb holds still: the big one is visible).
     @Published private(set) var mainVisible = false
 
@@ -30,6 +35,7 @@ final class IslandController: ObservableObject {
         let v = UserDefaults.standard.double(forKey: "airIslandDotDelay")
         return v > 0 ? v : 60
     }
+    static var notched: Bool { NSScreen.screens.contains { $0.safeAreaInsets.top > 0 } }
     static var display: String { UserDefaults.standard.string(forKey: "airIslandDisplay") ?? "auto" }
 
     init(web: WebController, prefs: Prefs, open: @escaping () -> Void) {
@@ -41,7 +47,15 @@ final class IslandController: ObservableObject {
             if s != .listening { self?.touch() }
             DispatchQueue.main.async { self?.refresh() }
         }.store(in: &bag)
-        web.$turns.sink { [weak self] _ in self?.touch() }.store(in: &bag)
+        web.$turns.sink { [weak self] turns in
+            self?.touch()
+            guard let self, let t = turns.last, t.speaker == .aria, !t.text.isEmpty, t.text != self.lastCaption else { return }
+            self.lastCaption = t.text
+            if !self.mainVisible {   // speaks without taking focus; the caption shows here
+                self.remarkUntil = Date().addingTimeInterval(9)
+                DispatchQueue.main.async { self.refresh() }
+            }
+        }.store(in: &bag)
         web.meter.$mic.sink { [weak self] l in if l > 0.04 { self?.touch() } }.store(in: &bag)
         web.$confirm.sink { [weak self] _ in DispatchQueue.main.async { self?.refresh() } }.store(in: &bag)
         web.$choice.sink { [weak self] _ in DispatchQueue.main.async { self?.refresh() } }.store(in: &bag)
@@ -57,6 +71,7 @@ final class IslandController: ObservableObject {
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 let main = NSApp.windows.first { !($0 is NSPanel) && $0.title == "Air" }
+                defer { self?.refresh() }
                 self?.mainVisible = main?.occlusionState.contains(.visible) ?? false
             }
             .store(in: &bag)
@@ -75,12 +90,17 @@ final class IslandController: ObservableObject {
         if demo, let f = UserDefaults.standard.string(forKey: "AirIslandMode"),
            let m = ["pill": Mode.pill, "dot": .dot, "expanded": .expanded, "confirm": .confirm][f] {
             next = m
-        } else if !Self.enabled || (!web.live && !demo) {
+        } else if !Self.enabled {
             next = .hidden
         } else if web.confirm != nil || (web.choice != nil && web.choice?.answered == nil) {
             next = .confirm
-        } else if hovering {
+        } else if hovering || typing {
             next = .expanded
+        } else if Date() < remarkUntil && !mainVisible {
+            next = .remark
+        } else if !web.live && !demo {
+            // At rest: a small presence under the notch (notched Macs only; others use the menu bar).
+            next = Self.notched && !mainVisible ? .rest : .hidden
         } else if !demo && Date().timeIntervalSince(lastActivity) > Self.dotDelay && web.state == .listening {
             next = .dot
         } else {
@@ -107,15 +127,17 @@ final class IslandController: ObservableObject {
         place(animated: panel?.isVisible == true)
         panel?.orderFrontRegardless()
         // Keyboard (Return / Esc) for a confirmation: the panel takes key focus without activating Air.
-        if mode == .confirm { panel?.makeKey() }
+        if mode == .confirm || typing { panel?.makeKey() }
     }
 
     func size(for m: Mode) -> CGSize {
         switch m {
         case .hidden: return .zero
+        case .rest: return CGSize(width: 92, height: 22)
         case .dot: return CGSize(width: 44, height: 26)
         case .pill: return CGSize(width: 250, height: 38)
-        case .expanded: return CGSize(width: 400, height: 150)
+        case .remark: return CGSize(width: 420, height: 62)
+        case .expanded: return CGSize(width: 440, height: 172)
         case .confirm: return CGSize(width: 400, height: web.choice != nil && web.confirm == nil ? 76 + CGFloat(min(web.choice?.options.count ?? 0, 6)) * 30 : 132)
         }
     }
@@ -132,9 +154,11 @@ final class IslandController: ObservableObject {
         p.hasShadow = false
         p.isMovable = false
         p.becomesKeyOnlyIfNeeded = true
+        p.appearance = NSAppearance(named: .darkAqua)   // always a black island with light ink
         let root = IslandView(controller: self, openAir: open)
             .environmentObject(web).environmentObject(prefs)
             .airThemed()
+            .environment(\.colorScheme, .dark)
         let host = NSHostingView(rootView: root)
         host.wantsLayer = true
         host.layer?.backgroundColor = .clear
@@ -238,8 +262,16 @@ struct IslandView: View {
             switch controller.mode {
             case .dot:
                 Capsule().fill(.black)
-                    .overlay(Circle().fill(l.tint).frame(width: 8, height: 8))
+                    .overlay(Circle().fill(Mono.text).frame(width: 7, height: 7))
                     .onTapGesture { controller.hovering = true }
+            case .rest:
+                Capsule().fill(.black)
+                    .overlay(PresenceView(meter: AudioMeter.still, state: .idle, form: .line, compact: true).padding(.horizontal, 14))
+                    .contentShape(Capsule())
+                    .onTapGesture { controller.hovering = true }
+                    .help("\(AssistantName.current): hover or click for the panel")
+            case .remark:
+                remark
             case .confirm:
                 if web.confirm == nil, let ch = web.choice { choiceCard(ch) } else { confirmCard }
             case .expanded:
@@ -253,20 +285,18 @@ struct IslandView: View {
                 insertion: .modifier(active: IslandMorph(t: 1), identity: IslandMorph(t: 0)).animation(.spring(response: 0.36, dampingFraction: 0.86).delay(0.08)),
                 removal: .modifier(active: IslandMorph(t: 1), identity: IslandMorph(t: 0)).animation(.easeOut(duration: 0.12))))
         }
-        .background(glow(l.tint))
         .frame(width: controller.size(for: controller.mode).width, height: controller.size(for: controller.mode).height)
         .onHover { controller.hovering = $0 }
         .animation(reduceMotion ? nil : .spring(response: 0.38, dampingFraction: 0.8), value: controller.mode)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: web.state)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Air: \(l.text)")
+        .accessibilityLabel("\(AssistantName.current): \(l.text)")
     }
 
     private func pill(_ l: (text: String, symbol: String, tint: Color)) -> some View {
         HStack(spacing: 8) {
-            Orb3DView(state: web.state, meter: web.meter, muted: web.micMuted, fps: 12, tiny: true, animate: !controller.mainVisible)
-                .frame(width: 26, height: 26)
-                .overlay { if web.state == .checking && !reduceMotion && !controller.mainVisible { MoonDot(tint: l.tint) } }
+            PresenceView(meter: controller.mainVisible ? AudioMeter.still : web.meter, state: web.paused ? .paused : web.state, compact: true)
+                .frame(width: 56, height: 24)
                 .accessibilityHidden(true)
             Text(l.text)
                 .font(.system(size: 13, weight: .semibold))
@@ -277,58 +307,36 @@ struct IslandView: View {
             Spacer(minLength: 4)
             if web.voiceMuted { Image(systemName: "speaker.slash.fill").font(.caption).foregroundStyle(.orange) }
             IslandEye()
-            LevelBars(meter: controller.mainVisible ? AudioMeter.still : web.meter, speaking: web.state == .speaking, muted: web.micMuted,
-                      tint: l.tint, active: web.state == .listening || web.state == .hearing || web.state == .speaking,
-                      busy: web.state == .thinking || web.state == .checking || web.state == .working)
         }
         .padding(.horizontal, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Capsule().fill(.black))
-        .overlay(Capsule().strokeBorder(l.tint.opacity(0.55), lineWidth: 1))
+        .overlay(Capsule().strokeBorder(Mono.line, lineWidth: 1))
         .contentShape(Capsule())
         .onTapGesture(perform: openAir)
     }
 
     private func expanded(_ l: (text: String, symbol: String, tint: Color)) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                Image(systemName: l.symbol).foregroundStyle(l.tint)
-                Text(l.text).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
-                Spacer()
-                LevelBars(meter: controller.mainVisible ? AudioMeter.still : web.meter, speaking: web.state == .speaking, muted: web.micMuted, tint: l.tint,
-                          active: web.state == .listening || web.state == .hearing || web.state == .speaking,
-                          busy: web.state == .thinking || web.state == .checking || web.state == .working)
-            }
-            VStack(alignment: .leading, spacing: 3) {
-                if let you = web.turns.last(where: { $0.speaker == .you }) {
-                    Text("You: \(you.text)").font(.caption).foregroundStyle(.white.opacity(0.65)).lineLimit(1)
-                }
-                if let aria = web.turns.last(where: { $0.speaker == .aria }) {
-                    Text(aria.text).font(.caption).foregroundStyle(.white).lineLimit(2)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+        JunoCompactPanel(openJuno: openAir) { controller.typing = $0 }
+            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.black))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Mono.line, lineWidth: 1))
+    }
+
+    /// A reply or remark while the window is away: one caption under the notch, no focus taken.
+    private var remark: some View {
+        HStack(spacing: 10) {
+            PresenceView(meter: web.meter, state: web.live ? web.state : .idle, form: .line, compact: true)
+                .frame(width: 64, height: 22)
+            Text(web.turns.last(where: { $0.speaker == .aria })?.text ?? "")
+                .font(.system(size: 12.5)).foregroundStyle(Mono.text).lineLimit(2)
             Spacer(minLength: 0)
-            HStack(spacing: 8) {
-                IslandButton(symbol: web.paused ? "play.fill" : "pause.fill", on: web.paused,
-                             help: web.paused ? "Resume (⌘P)" : "Pause (⌘P)") { web.togglePause() }
-                IslandButton(symbol: web.micMuted ? "mic.slash.fill" : "mic.fill", on: web.micMuted,
-                             help: web.micMuted ? "Unmute mic (⇧⌘M)" : "Mute mic (⇧⌘M)") { web.toggleMicMute() }
-                IslandButton(symbol: web.voiceMuted ? "speaker.slash.fill" : "speaker.wave.2.fill", on: web.voiceMuted,
-                             help: web.voiceMuted ? "Unmute voice (⇧⌘V)" : "Mute voice (⇧⌘V)") { web.toggleVoiceMute() }
-                IslandButton(symbol: "hand.raised.fill", on: false, help: "Interrupt") { web.interrupt() }
-                    .disabled(web.state != .speaking)
-                IslandButton(symbol: "brain.head.profile", on: prefs.showThinking, help: "Show thinking (⌥⌘T)") {
-                    prefs.showThinking.toggle(); openAir()
-                }
-                Spacer()
-                IslandButton(symbol: "macwindow", on: false, help: "Open Air", action: openAir)
-                IslandButton(symbol: "stop.fill", on: false, tint: .red, help: "End conversation") { web.stop() }
-            }
         }
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.black))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(l.tint.opacity(0.5), lineWidth: 1))
+        .padding(.horizontal, 14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(.black))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Mono.line, lineWidth: 1))
+        .contentShape(Rectangle())
+        .onTapGesture(perform: openAir)
     }
 
     private func choiceCard(_ ch: ChoicePrompt) -> some View {
@@ -355,7 +363,7 @@ struct IslandView: View {
 
     private var confirmCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label("Aria wants to", systemImage: "checkmark.shield.fill")
+            Label("\(AssistantName.current) wants to", systemImage: "checkmark.shield.fill")
                 .font(.caption.weight(.semibold)).foregroundStyle(theme.accent)
             Text(web.confirm?.text ?? "")
                 .font(.system(size: 13, weight: .medium)).foregroundStyle(.white)
@@ -501,7 +509,7 @@ struct IslandSettingsSection: View {
     @AppStorage("airIslandDisplay") private var display = "auto"
     var body: some View {
         Section {
-            Toggle("Show the Island while talking", isOn: $enabled)
+            Toggle("Show the Island", isOn: $enabled)
             Picker("Shrink to a dot after", selection: $delay) {
                 Text("30 seconds").tag(30.0)
                 Text("1 minute").tag(60.0)
@@ -518,7 +526,7 @@ struct IslandSettingsSection: View {
         } header: {
             Text("Island")
         } footer: {
-            Text("A small status pill under the notch (or the menu bar) while you talk: listening, thinking, checking online, speaking, muted. Hover for the last lines and quick controls; confirmations drop down from it. Click it to open Air.")
+            Text("A small presence under the notch. Hover or click it for the panel: the line, the last reply, your day, talk, mute and a type field. Replies and remarks show here while the window is closed, without taking focus. Macs without a notch: click the menu bar icon.")
         }
     }
 }

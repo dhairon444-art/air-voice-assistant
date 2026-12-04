@@ -70,46 +70,7 @@ struct SettingsView: View {
 }
 
 struct AppearanceSettings: View {
-    @AppStorage("airTheme") private var themeID = AirTheme.aurora.rawValue
-    @AppStorage("airAppearanceMode") private var mode = AppearanceMode.system.rawValue
-    @AppStorage("airBackground") private var background = "theme"
-    var body: some View {
-        Form {
-            Section {
-                HStack(alignment: .top, spacing: 14) {
-                    ForEach(AirTheme.allCases) { t in
-                        ThemeCard(theme: t, selected: themeID == t.rawValue) { themeID = t.rawValue }
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 6)
-            } header: {
-                Text("Theme")
-            } footer: {
-                Text("Colours the orb, buttons and logo. The Dock icon follows the theme while Air is open.")
-            }
-            OrbSettingsSection()
-            IslandSettingsSection()
-            Section {
-                Picker("Background", selection: $background) {
-                    Text("Theme default").tag("theme")
-                    Text("AMOLED black (recommended)").tag("amoled")
-                }
-                .pickerStyle(.radioGroup)
-            } header: {
-                Text("Background")
-            } footer: {
-                Text("AMOLED black: pure black window, panels and Island, no blur, high-contrast text. The particle orb glows best on it. Accents keep your theme's colours.")
-            }
-            Section("Light and dark") {
-                Picker("Appearance", selection: $mode) {
-                    ForEach(AppearanceMode.allCases) { Text($0.label).tag($0.rawValue) }
-                }
-                .pickerStyle(.segmented)
-                .onChange(of: mode) { _, _ in AppearanceMode.apply() }
-            }
-        }
-    }
+    var body: some View { AppearancePresenceSettings() }
 }
 
 struct ThemeCard: View {
