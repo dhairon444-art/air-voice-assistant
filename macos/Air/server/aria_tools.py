@@ -425,13 +425,21 @@ _DOING = re.compile(r"^\W*(opening|searching|launching|pausing|playing|adding|cr
                     r"pulling up|fetching|saving|exporting|switching|starting|running|sending|muting|unmuting|skipping)\b", re.I)
 
 
-_ON_SCREEN = re.compile(r"\b(on|to) (the |your )?screen\b", re.I)
+_REAL_ACTION = re.compile(r"\b(save|saved|saving|export|excel|word|csv|spreadsheet|file|note|send|sent|email|open|opened|calendar|reminder)", re.I)
+
+
+def _visual_only(text: str) -> bool:
+    """The reply shows something in the reply itself (a table, chart, diagram, on screen), with no real action named."""
+    return bool(_ON_SCREEN.search(text or "")) and not _REAL_ACTION.search(text or "")
+
+
+_ON_SCREEN = re.compile(r"\b(on|to) (the |your )?screen\b|\b(flow ?chart|diagram|table|chart|graph|timeline|mind ?map)s?\b", re.I)
 
 
 def announces_plan(text: str) -> bool:
     """The reply describes an action it is about to take, or is 'doing' (and so should have called a tool).
     'I've put a table on screen' is not one: the table is a display block in the same reply."""
-    if _ON_SCREEN.search(text or ""):
+    if _visual_only(text):
         return False
     return bool(_ANNOUNCE.search(text or "") or _DOING.search(text or ""))
 
@@ -588,7 +596,7 @@ _CLAIM2 = re.compile(
 
 def claims_action(text: str) -> bool:
     """The reply says something was done (past tense). Showing something on screen is not an action."""
-    if _ON_SCREEN.search(text or ""):
+    if _visual_only(text):
         return False
     return bool(_CLAIM.search(text or "") or _CLAIM2.search((text or "").strip()))
 
@@ -597,7 +605,10 @@ HONEST = "Sorry, I haven't actually done that. Could you ask me again?"
 
 
 def announces_action(text: str) -> bool:
-    """The reply talks about doing something but contains no tool call (a likely hallucination)."""
+    """The reply talks about doing something but contains no tool call (a likely hallucination).
+    Making a table, chart or diagram in the reply itself is not an action."""
+    if _visual_only(text):
+        return False
     return bool(_INTENT.search(text or ""))
 
 
