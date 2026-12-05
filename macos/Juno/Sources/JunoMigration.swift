@@ -36,8 +36,13 @@ enum JunoPaths {
     static var python: String {
         let p = support.appendingPathComponent("venv-smart/bin/python").path
         if FileManager.default.fileExists(atPath: p) { return p }
-        if let b = Bundle.main.object(forInfoDictionaryKey: "JunoPythonPath") as? String, !b.isEmpty, !b.hasPrefix("__") {
+        if let b = Bundle.main.object(forInfoDictionaryKey: "JunoPythonPath") as? String, !b.isEmpty, !b.hasPrefix("__"),
+           FileManager.default.fileExists(atPath: (b as NSString).expandingTildeInPath) {
             return (b as NSString).expandingTildeInPath
+        }
+        for name in [appName, legacyName] {   // the real Juno venv, or Air's before the move
+            let q = home.appendingPathComponent("Library/Application Support/\(name)/venv-smart/bin/python").path
+            if FileManager.default.fileExists(atPath: q) { return q }
         }
         return p
     }
