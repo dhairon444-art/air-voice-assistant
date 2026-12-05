@@ -41,7 +41,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlparse
 
-from juno_common import SessionRecorder, call_app_tool, caches_dir, emit, ensure_vault, env, support_dir, watch_parent, write_index
+from juno_common import SessionRecorder, call_app_tool, caches_dir, emit, ensure_vault, env, support_dir as _support_dir, watch_parent, write_index
 from memory import (Memory, add_review_to_note, add_summary_to_note, build_summary_prompt, merge_profile, parse_json_object,
                     transcript_of)
 from web_tools import Connectivity, WebSession
@@ -466,13 +466,13 @@ def main() -> None:
     TOOL_START = getattr(tokenizer, "tool_call_start", None) or "<tool_call>"
 
     memory = Memory(vault)
-    support_dir = support_dir()   # tests use their own
+    support_dir = _support_dir()   # tests use their own
     asst_mem = asst.AssistantMemory(support_dir / "assistant.json")
     from day import Day, feeling as feeling_in
     day_box = Day(support_dir, vault, ASSISTANT_NAME["v"])
     # Speech speed (0.5-2x), set by voice ("speak faster", "speed 1.5"); remembered between launches.
     from voice_packs import PackVoices, pack_of
-    packs = PackVoices(support_dir(), emit)
+    packs = PackVoices(_support_dir(), emit)
     PACKS_BOX["packs"] = packs
 
     def tts_pcm(text_: str, v_: str, speed_: float = 1.0):
@@ -483,7 +483,7 @@ def main() -> None:
         for r_ in ensure_tts().generate(text_, voice=v_, lang_code=v_[0], speed=speed_):
             yield np.array(r_.audio).reshape(-1)
 
-    speed_file = support_dir() / "speech.json"
+    speed_file = _support_dir() / "speech.json"
     try:
         speed_box = {"v": max(0.5, min(2.0, float(json.loads(speed_file.read_text()).get("speed", 1.0))))}
     except Exception:
@@ -676,7 +676,7 @@ def main() -> None:
     t_prime = time.time()
     last_persona = {"text": args.text_prompt.strip() or assistant_persona(ASSISTANT_NAME["v"])}
     # The longest step: estimate it from the speed measured on this Mac last time (honest, not faked).
-    rate_file = support_dir() / "prime_rate.json"
+    rate_file = _support_dir() / "prime_rate.json"
     try:
         rate = float(json.loads(rate_file.read_text()).get(args.llm, 250.0))
     except Exception:
@@ -1353,7 +1353,7 @@ def main() -> None:
 
         def run_skill(skill: str, text_: str) -> dict:
             """Run an installed skill (a Fabric pattern) on text, the last page or the last research."""
-            path = support_dir() / "personalities/skills.json"
+            path = _support_dir() / "personalities/skills.json"
             try:
                 skills = json.loads(path.read_text())
             except Exception:
