@@ -1,6 +1,6 @@
 """Headless action test for Juno's engine: does the brain CALL the tool, or narrate?
 
-Starts juno_server.py on a scratch vault with AIR_DRY_OPEN=1 (links are logged, never opened) and its own
+Starts juno_server.py on a scratch vault with JUNO_DRY_OPEN=1 (links are logged, never opened) and its own
 prompt-cache folder, sends typed turns over the WebSocket, and reports per request: tabs opened, tool calls,
 words before acting, nudges and 'Do it' fallbacks. App-side tools (Reminders, Music...) get a fake OK.
 
@@ -58,7 +58,7 @@ class Engine:
         vault = Path(tempfile.mkdtemp(prefix="juno-test-vault-"))
         cache = Path(tempfile.mkdtemp(prefix="juno-test-cache-"))
         support = Path(tempfile.mkdtemp(prefix="juno-test-support-"))
-        env = dict(os.environ, AIR_SUPPORT_DIR=str(support), JUNO_DEBUG_GEN="1", AIR_DRY_OPEN="1", AIR_PROMPT_CACHE_DIR=str(cache), HF_HUB_OFFLINE="1")
+        env = dict(os.environ, JUNO_SUPPORT_DIR=str(support), JUNO_DEBUG_GEN="1", JUNO_DRY_OPEN="1", JUNO_PROMPT_CACHE_DIR=str(cache), HF_HUB_OFFLINE="1")
         cmd = [self.a.python, "-u", str(SERVER), "--vault", str(vault), "--ui-dir", str(UI), "--llm", self.a.llm]
         if self.a.chat:
             cmd.append("--chat")

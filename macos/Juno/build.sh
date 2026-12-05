@@ -2,8 +2,8 @@
 # Build Juno.app from the command line (no Xcode project needed).
 #   ./build.sh            -> builds macos/Juno/build/Juno.app
 #   ./build.sh --install  -> also copies it to /Applications/Juno.app
-# Environment: JUNO_PYTHON (mlx-audio/mlx-lm venv; default Juno's venv, or Air's before the first launch moves it)
-#              JUNO_BUNDLE_ID (default local.personaplex.juno; Air was local.personaplex.air. macOS permissions are
+# Environment: JUNO_PYTHON (mlx-audio/mlx-lm venv; default ~/Library/Application Support/Juno/venv-smart)
+#              JUNO_BUNDLE_ID (default local.personaplex.juno; macOS permissions are
 #              tied to it: a new one asks again for mic, screen, Reminders, Calendar and Automation)
 set -euo pipefail
 # SwiftUI macros (@State) need the full Xcode toolchain, not just the Command Line Tools.
@@ -50,7 +50,10 @@ iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 
 # A stable local identity keeps macOS permissions (Screen Recording, Calendar...) across rebuilds.
 # Create it once with ./make_signing_identity.sh; without it, Juno is signed ad hoc.
-IDENTITY="Air Local Code Signing"
+IDENTITY="Juno Local Code Signing"
+if ! security find-certificate -c "$IDENTITY" >/dev/null 2>&1 && security find-certificate -c "Air Local Code Signing" >/dev/null 2>&1; then
+  IDENTITY="Air Local Code Signing"   # legacy Air path - keep: the identity from before the rename, until ./make_signing_identity.sh runs
+fi
 if security find-certificate -c "$IDENTITY" >/dev/null 2>&1; then
   echo "==> Signing ($IDENTITY)"
   codesign --force --deep --sign "$IDENTITY" "$APP"

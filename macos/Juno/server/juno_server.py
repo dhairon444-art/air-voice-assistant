@@ -884,7 +884,7 @@ def main() -> None:
     brains: dict = {"thinker": None, "heavy": None}
     from cloud import CloudBrain, display_name, parse_ref, plain_history
     heavy_cloud = parse_ref(args.heavy)
-    cloud_key = (os.environ.pop(f"JUNO_CLOUD_KEY_{heavy_cloud[0].upper()}", "") or os.environ.pop(f"AIR_CLOUD_KEY_{heavy_cloud[0].upper()}", "")) if heavy_cloud else ""
+    cloud_key = os.environ.pop(f"JUNO_CLOUD_KEY_{heavy_cloud[0].upper()}", "") if heavy_cloud else ""
     if heavy_cloud and not cloud_key:
         emit("STATUS", f"heavy brain {args.heavy}: no key, so it stays off")
         heavy_cloud = None

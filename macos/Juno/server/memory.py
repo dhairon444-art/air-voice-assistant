@@ -35,7 +35,7 @@ SECTIONS = [
 TITLE_TO_KEY = {t.lower(): k for k, t in SECTIONS}
 
 PROFILE_TEMPLATE = """---
-tags: [air, profile]
+tags: [juno, profile]
 ---
 # Profile
 

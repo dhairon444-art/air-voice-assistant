@@ -155,7 +155,7 @@ final class IslandController: ObservableObject {
         p.isMovable = false
         p.becomesKeyOnlyIfNeeded = true
         p.appearance = NSAppearance(named: .darkAqua)   // always a black island with light ink
-        let root = IslandView(controller: self, openAir: open)
+        let root = IslandView(controller: self, openJuno: open)
             .environmentObject(web).environmentObject(prefs)
             .junoThemed()
             .environment(\.colorScheme, .dark)
@@ -218,7 +218,7 @@ final class IslandPanel: NSPanel {
 
 struct IslandView: View {
     @ObservedObject var controller: IslandController
-    let openAir: () -> Void
+    let openJuno: () -> Void
     @EnvironmentObject var web: WebController
     @EnvironmentObject var prefs: Prefs
     @Environment(\.junoTheme) private var theme
@@ -313,11 +313,11 @@ struct IslandView: View {
         .background(Capsule().fill(.black))
         .overlay(Capsule().strokeBorder(Mono.line, lineWidth: 1))
         .contentShape(Capsule())
-        .onTapGesture(perform: openAir)
+        .onTapGesture(perform: openJuno)
     }
 
     private func expanded(_ l: (text: String, symbol: String, tint: Color)) -> some View {
-        JunoCompactPanel(openJuno: openAir) { controller.typing = $0 }
+        JunoCompactPanel(openJuno: openJuno) { controller.typing = $0 }
             .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.black))
             .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Mono.line, lineWidth: 1))
     }
@@ -336,7 +336,7 @@ struct IslandView: View {
         .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(.black))
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Mono.line, lineWidth: 1))
         .contentShape(Rectangle())
-        .onTapGesture(perform: openAir)
+        .onTapGesture(perform: openJuno)
     }
 
     private func choiceCard(_ ch: ChoicePrompt) -> some View {

@@ -27,8 +27,8 @@ from urllib.parse import parse_qs, quote, unquote, urlparse
 
 
 def _open_in_browser(url: str) -> None:
-    """Open a link in the default browser. AIR_DRY_OPEN=1 (tests) only logs it."""
-    if (os.environ.get("JUNO_DRY_OPEN") or os.environ.get("AIR_DRY_OPEN")) == "1":
+    """Open a link in the default browser. JUNO_DRY_OPEN=1 (tests) only logs it."""
+    if os.environ.get("JUNO_DRY_OPEN") == "1":
         print(f"DRYOPEN {url}", file=sys.stderr, flush=True)
         return
     subprocess.run(["/usr/bin/open", url], check=False, timeout=10)
@@ -36,8 +36,10 @@ def _open_in_browser(url: str) -> None:
 
 UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 "
       "(KHTML, like Gecko) Version/17.0 Safari/605.1.15")
-# Air's old folder while it exists (the owner's files stay put), else Juno Exports.
-EXPORTS = (Path.home() / "Documents" / "Air Exports") if (Path.home() / "Documents" / "Air Exports").exists() else (Path.home() / "Documents" / "Juno Exports")
+# The app moves the old exports folder here on its first launch (legacy Air path - keep: used only until then).
+EXPORTS = Path.home() / "Documents" / "Juno Exports"
+if not EXPORTS.exists() and (Path.home() / "Documents" / "Air Exports").exists():
+    EXPORTS = Path.home() / "Documents" / "Air Exports"
 SEARCH_BUDGET_S = 1.5
 
 
@@ -518,7 +520,7 @@ class WebSession:
             shutil.rmtree(tmp, ignore_errors=True)
 
     def save_as(self, fmt: str, title: str | None = None, content: str | None = None) -> dict:
-        """Write the last extraction (or given text) to xlsx/docx/csv in ~/Documents/Juno Exports (or Air Exports while it exists),
+        """Write the last extraction (or given text) to xlsx/docx/csv in ~/Documents/Juno Exports,
         or a Markdown note in the Obsidian vault. Never overwrites: adds ' (2)', ' (3)'..."""
         fmt = (fmt or "").lower().strip(". ")
         fmt = {"excel": "xlsx", "word": "docx", "markdown": "md", "note": "md", "obsidian": "md",
@@ -687,7 +689,7 @@ def _to_csv(data: dict, path: Path, name: str) -> None:
 
 
 def _to_markdown(data: dict, name: str) -> str:
-    lines = ["---", "tags: [air, export]", f"source: {json.dumps(data.get('url', ''))}",
+    lines = ["---", "tags: [juno, export]", f"source: {json.dumps(data.get('url', ''))}",
              f"saved: {datetime.now().strftime('%Y-%m-%d %H:%M')}", "---", f"# {name}", ""]
     if data.get("url"):
         lines += [f"Source: <{data['url']}>", ""]

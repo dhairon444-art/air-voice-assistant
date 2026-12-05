@@ -5,14 +5,14 @@ import SwiftUI
 /// API keys live in the login Keychain only (never in defaults, files, logs or the repo).
 enum Keychain {
     static let service = "com.juno.cloud"
-    /// Juno's entries: read (and copied to Juno's service) when Juno's is missing; kept until the owner removes them.
-    static let legacyService = "com.air.cloud"
+    /// Keys saved before the rename: read (and copied to Juno's service) when Juno's entry is missing; kept until the owner removes them.
+    static let legacyService = "com.air.cloud"   // legacy Air path - keep: keys saved before the rename
 
     static func get(_ account: String) -> String? {
         if let v = read(service, account) { return v }
         guard let v = read(legacyService, account) else { return nil }
         if write(service, account, v), read(service, account) == v {
-            FileHandle.standardError.write(Data("Juno: copied the \(account) key to the Juno Keychain entry (Juno's kept)\n".utf8))
+            FileHandle.standardError.write(Data("Juno: copied the \(account) key to the Juno Keychain entry (the old entry is kept)\n".utf8))
         }
         return v
     }

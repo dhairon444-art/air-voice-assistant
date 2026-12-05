@@ -1,10 +1,10 @@
 #!/bin/zsh
-# Creates a self-signed "Air Local Code Signing" identity in the login keychain (code signing only,
+# Creates a self-signed "Juno Local Code Signing" identity in the login keychain (code signing only,
 # not trusted system-wide), so macOS keeps Juno's permissions across rebuilds.
-# Remove it later with:  security delete-identity -c "Air Local Code Signing"
-#   (or Keychain Access > login > My Certificates > "Air Local Code Signing" > Delete)
+# Remove it later with:  security delete-identity -c "Juno Local Code Signing"
+#   (or Keychain Access > login > My Certificates > "Juno Local Code Signing" > Delete)
 set -euo pipefail
-NAME="Air Local Code Signing"
+NAME="Juno Local Code Signing"
 if security find-certificate -c "$NAME" >/dev/null 2>&1; then echo "Already exists."; exit 0; fi
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 cat > "$TMP/ext.cnf" <<CNF

@@ -1,17 +1,12 @@
 import AppKit
 import Foundation
 
-/// The Obsidian vault (still named "Air" unless the owner moves it) and the session notes inside it.
+/// The Juno Obsidian vault and the session notes inside it.
 enum Vault {
-    /// iCloud's "Obsidian vaults/Juno", or the old "Air" vault while only that one exists.
-    static let defaultURL: URL = {
-        let base = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs/Obsidian vaults", isDirectory: true)
-        let juno = base.appendingPathComponent("Juno", isDirectory: true), air = base.appendingPathComponent("Air", isDirectory: true)
-        return !FileManager.default.fileExists(atPath: juno.path) && FileManager.default.fileExists(atPath: air.path) ? air : juno
-    }()
-    /// A test vault (-JunoVault <path>, or the old -AirVault), else the vault chosen in Settings > Memory, else the
-    /// default. Read once at launch: a new location takes effect after Juno restarts.
+    static let defaultURL = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs/Obsidian vaults/Juno", isDirectory: true)
+    /// A test vault (-JunoVault <path>), else the vault chosen in Settings > Memory, else the default.
+    /// Read once at launch: a new location takes effect after Juno restarts.
     static let url: URL = {
         let d = UserDefaults.standard
         if let t = d.volatileDomain(forName: UserDefaults.argumentDomain)["JunoVault"] as? String { return URL(fileURLWithPath: t, isDirectory: true) }
@@ -21,10 +16,7 @@ enum Vault {
     /// Obsidian's name for the vault: its folder name.
     static var name: String { url.lastPathComponent }
     static var sessionsURL: URL { url.appendingPathComponent("Sessions", isDirectory: true) }
-    static var indexURL: URL {
-        let old = url.appendingPathComponent("Air Index.md"), new = url.appendingPathComponent("Juno Index.md")
-        return !FileManager.default.fileExists(atPath: new.path) && FileManager.default.fileExists(atPath: old.path) ? old : new
-    }
+    static var indexURL: URL { url.appendingPathComponent("Juno Index.md") }
 
     /// obsidian:// link that opens a note in the Obsidian vault.
     static func obsidianURL(for file: URL) -> URL? {

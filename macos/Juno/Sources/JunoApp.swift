@@ -59,9 +59,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.showAssistant(start: false) }
         }
         if let dir = ud.string(forKey: "JunoSnapDir") { startSnapshots(dir, every: max(2, ud.double(forKey: "JunoSnapEvery"))) }
-        if let title = ud.string(forKey: "JunoSyncTest"), title.hasPrefix("AIR TEST") {
+        if let title = ud.string(forKey: "JunoSyncTest"), title.hasPrefix("JUNO TEST") {
             // Two-way sync check: wait for an item made in Reminders to arrive (change notification),
-            // then rename and complete it from here. Only touches items titled "AIR TEST...".
+            // then rename and complete it from here. Only touches items titled "JUNO TEST...".
             Task { @MainActor in
                 var log = ""
                 func note(_ s: String) { log += "\(Date()) \(s)\n"; FileHandle.standardError.write(Data("SYNCTEST \(s)\n".utf8)) }
@@ -397,7 +397,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// About Juno: the name, the version, and the credit to the upstream project.
     @objc func showAbout() {
         let credits = NSAttributedString(string: "A private voice assistant that runs on this Mac.\n"
-            + "Formerly Air. Built on personaplex-mlx (MIT licence).",
+            + "Built on personaplex-mlx (MIT licence).",
             attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor])
         NSApp.orderFrontStandardAboutPanel(options: [.applicationName: "Juno", .credits: credits])
         NSApp.activate(ignoringOtherApps: true)
@@ -471,9 +471,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }, 1, &spec, nil, nil)
         // Control-Option-A from anywhere: Assistant mode (Shift-Command-A stays an in-app shortcut, since
         // Finder uses it for Applications).
-        RegisterEventHotKey(UInt32(kVK_ANSI_A), UInt32(controlKey | optionKey), EventHotKeyID(signature: OSType(0x41495231), id: 2),
+        RegisterEventHotKey(UInt32(kVK_ANSI_A), UInt32(controlKey | optionKey), EventHotKeyID(signature: OSType(0x4A554E31), id: 2),
                             GetApplicationEventTarget(), 0, &assistantHotKeyRef)
-        let id = EventHotKeyID(signature: OSType(0x41495231), id: 1)  // 'AIR1'
+        let id = EventHotKeyID(signature: OSType(0x4A554E31), id: 1)  // 'JUN1'
         RegisterEventHotKey(UInt32(kVK_Space), UInt32(controlKey | optionKey), id, GetApplicationEventTarget(), 0, &hotKeyRef)
     }
 

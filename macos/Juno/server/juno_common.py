@@ -16,26 +16,29 @@ from pathlib import Path
 
 
 def env(name: str, default: str | None = None) -> str | None:
-    """JUNO_<name>, or the old JUNO_<name> (still accepted), or the default."""
-    return os.environ.get("JUNO_" + name) or os.environ.get("AIR_" + name) or default
+    """JUNO_<name> from the environment, or the default."""
+    return os.environ.get("JUNO_" + name) or default
+
+
+def _juno_dir(parent: Path) -> Path:
+    """parent/Juno; the app moves the old folder there on its first launch and leaves a link, so the
+    old one is used only before that (legacy Air path - keep)."""
+    return parent / "Air" if not (parent / "Juno").exists() and (parent / "Air").exists() else parent / "Juno"
 
 
 def support_dir() -> Path:
-    """~/Library/Application Support/Juno (the app moves Juno's folder there on first launch; Juno's is used
-    while only it exists). JUNO_SUPPORT_DIR (or AIR_SUPPORT_DIR) overrides it for tests."""
+    """~/Library/Application Support/Juno; JUNO_SUPPORT_DIR overrides it for tests."""
     if d := env("SUPPORT_DIR"):
         return Path(d)
-    base = Path.home() / "Library" / "Application Support"
-    return base / "Air" if not (base / "Juno").exists() and (base / "Air").exists() else base / "Juno"
+    return _juno_dir(Path.home() / "Library" / "Application Support")
 
 
 def caches_dir() -> Path:
-    base = Path.home() / "Library" / "Caches"
-    return base / "Air" if not (base / "Juno").exists() and (base / "Air").exists() else base / "Juno"
+    return _juno_dir(Path.home() / "Library" / "Caches")
 
 
 GAP_NEW_LINE_S = 3.0
-INDEX_NAME = "Juno Index"   # "Air Index" in a vault that still has only the old one (see ensure_vault)
+INDEX_NAME = "Juno Index"
 
 
 def emit(kind: str, msg: str = "") -> None:
@@ -125,7 +128,7 @@ def watch_parent(parent_pid: int | None) -> None:
 
 # ------------------------------------------------------------------- vault ---
 
-BRIGHT_SNIPPET_NAME = "air-bright-diagrams"   # a CSS snippet already enabled in the vault: keep its name
+BRIGHT_SNIPPET_NAME = "juno-bright-diagrams"
 BRIGHT_SNIPPET = """/* Bright Mermaid charts with dark labels (Obsidian vault). */
 .mermaid .pieTitleText, .mermaid .legend text { fill: var(--text-normal) !important; }
 .mermaid .slice { fill: #132034 !important; }
@@ -142,9 +145,6 @@ def fmt_duration(seconds: float) -> str:
 
 
 def ensure_vault(vault: Path) -> None:
-    global INDEX_NAME
-    if (vault / "Air Index.md").exists() and not (vault / "Juno Index.md").exists():
-        INDEX_NAME = "Air Index"   # not renamed yet: keep updating the owner's existing index
     (vault / "Sessions").mkdir(parents=True, exist_ok=True)
     obs = vault / ".obsidian"
     snippets = obs / "snippets"
@@ -211,7 +211,7 @@ def write_index(vault: Path) -> None:
 
     lines = [
         "---",
-        "tags: [air, index]",
+        "tags: [juno, index]",
         "---",
         f"# {INDEX_NAME}",
         "",
@@ -351,7 +351,7 @@ class SessionRecorder:
             *([f"personality: {self.personality}"] if self.personality else []),
             f"persona: {json.dumps(self.persona, ensure_ascii=False)}",
             f"status: {'complete' if final else 'in-progress'}",
-            f"tags: [air, session, {tag}]",
+            f"tags: [juno, session, {tag}]",
             "---",
         ]
         if self.user_side:

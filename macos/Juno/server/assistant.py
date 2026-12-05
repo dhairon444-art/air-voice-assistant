@@ -240,7 +240,7 @@ def plan_summary(items: list[dict]) -> str:
 def tool_call(it: dict) -> tuple[str, dict]:
     """The app tool (and arguments) that files one item."""
     k = it["kind"]
-    tags = ["air", it["area"].lower()]
+    tags = ["juno", it["area"].lower()]
     if k == "task":
         a = {"title": it["text"], "list": it["destination"]}
         if it.get("when"):
@@ -276,7 +276,7 @@ def log_filed(vault: Path, results: list[tuple[dict, dict]], session_note: Path 
     """Append what was filed where to 'Assistant log.md' (newest at the bottom)."""
     log = vault / "Assistant log.md"
     if not log.exists():
-        log.write_text("---\ntags: [air, assistant]\n---\n# Assistant log\n\nWhat Juno filed, and where.\n\n"
+        log.write_text("---\ntags: [juno, assistant]\n---\n# Assistant log\n\nWhat Juno filed, and where.\n\n"
                        "| When | Item | Kind | Area | Filed in | Result |\n| --- | --- | --- | --- | --- | --- |\n")
     link = f"[[{session_note.stem}]]" if session_note else ""
     rows = []

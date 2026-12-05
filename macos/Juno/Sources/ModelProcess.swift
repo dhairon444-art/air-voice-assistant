@@ -83,9 +83,9 @@ final class ModelProcess: ObservableObject {
         env["HF_DATASETS_OFFLINE"] = "1"
         env["HF_HUB_DISABLE_TELEMETRY"] = "1"
         env["DO_NOT_TRACK"] = "1"
-        // Juno's folders (moved from Juno's on first launch): the engine uses the same ones.
-        if env["JUNO_SUPPORT_DIR"] == nil && env["AIR_SUPPORT_DIR"] == nil { env["JUNO_SUPPORT_DIR"] = JunoPaths.support.path }
-        if env["JUNO_PROMPT_CACHE_DIR"] == nil && env["AIR_PROMPT_CACHE_DIR"] == nil {
+        // Juno's folders: the engine uses the same ones.
+        if env["JUNO_SUPPORT_DIR"] == nil { env["JUNO_SUPPORT_DIR"] = JunoPaths.support.path }
+        if env["JUNO_PROMPT_CACHE_DIR"] == nil {
             env["JUNO_PROMPT_CACHE_DIR"] = JunoPaths.caches.appendingPathComponent("prompt", isDirectory: true).path
         }
         // The cloud key (Keychain) goes to the engine only when a cloud heavy brain is chosen; the

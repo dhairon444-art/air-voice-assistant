@@ -9,7 +9,7 @@
 <script>
 // Juno's audio engine. The visible UI is native (SwiftUI); this page only does microphone capture,
 // playback, the WebSocket to Juno's local server and voice previews, and reports every event to the
-// app through window.webkit.messageHandlers.juno. The app drives it with window.air*() calls.
+// app through window.webkit.messageHandlers.juno. The app drives it with window.juno*() calls.
 (() => {
   const cfg = Object.assign({ voice: 'af_heart', persona: '', personality: '', think: false, web: true }, window.junoConfig || {});
   let ctx = null, ws = null, mic = null, capture = null, player = null, src = null, live = false;

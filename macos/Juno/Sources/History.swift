@@ -27,7 +27,7 @@ struct HistoryEntry: Identifiable, Hashable {
         seconds = Int(fm["duration_seconds"] ?? "") ?? 0
         model = (fm["model"] ?? "").components(separatedBy: " + ").first?.components(separatedBy: "/").last ?? ""
         hasSources = t.contains("## sources and web activity") || t.contains("## research")
-        hasFiles = t.contains("air exports") || t.contains(" saved: ")
+        hasFiles = t.contains("exports") || t.contains(" saved: ")
         toolCount = t.components(separatedBy: "| ok: ").count - 1 + t.components(separatedBy: "| failed: ").count - 1
         usedScreen = t.contains("look_at_screen") || t.contains("looked at screen")
         firstLine = n.transcript().first { $0.speaker == "You" }?.text ?? ""

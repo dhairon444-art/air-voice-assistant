@@ -92,15 +92,14 @@ python -m personaplex_mlx.offline \
 ### Renamed from Air
 
 Juno was called Air (with an assistant called Aria) up to v0.6. On its first launch the installed app moves
-`~/Library/Application Support/Air`, `~/Library/Logs/Air` and `~/Library/Caches/Air` to `.../Juno` and leaves an
-`Air -> Juno` link at each old path, so nothing is lost and older paths keep working. Settings keys and the
+`~/Library/Application Support/Air`, `~/Library/Logs/Air`, `~/Library/Caches/Air` and `~/Documents/Air Exports` to their Juno names and leaves an
+link at each old path, so nothing is lost and older paths keep working. Settings keys and the
 Keychain entries for cloud keys are copied over; the old ones are kept. The Obsidian vault moved from
-`Obsidian vaults/Air` to `Obsidian vaults/Juno` (Juno falls back to the old path while only that exists, and the vault
+`Obsidian vaults/Air` to `Obsidian vaults/Juno` (the vault
 location is a setting in Settings > Memory). The bundle identifier is `local.personaplex.juno` (Air's was
 `local.personaplex.air`), so macOS asks once more for the microphone, Calendar, Reminders, Automation and, when first
 used, Screen Recording; Juno copies Air's settings from the old domain on its first launch. `JUNO_BUNDLE_ID` in
 `build.sh` sets the identifier.
-Old launch arguments such as `-AirVault` still work as aliases of `-JunoVault`.
 
 ### Juno's tools
 
@@ -118,7 +117,7 @@ Juno can act on the Mac using the language model's tool calling. The app runs th
 | Shortcuts | list | run a shortcut |
 | Mail / Messages | unread mail count and senders (Mail must be open) | send email, send message |
 | Web (only the query or link leaves the Mac) | search and fact-check (DuckDuckGo, Wikipedia), open a link or a numbered source, read a page, extract tables, links, prices and dates, get a video transcript from its captions | transcribe a video without captions here (temporary audio, deleted afterwards) |
-| Exports | save the last transcript or extraction as Excel, Word, CSV or a vault note in `~/Documents/Juno Exports` (or `Air Exports` while that folder exists) (never overwrites) | |
+| Exports | save the last transcript or extraction as Excel, Word, CSV or a vault note in `~/Documents/Juno Exports` (never overwrites) | |
 
 - For anything that needs a "yes", Juno reads back exactly what it will do. Only a clear yes runs it; "no" or anything else cancels it.
 - Every tool call (time, tool, arguments, confirmation, result) is logged in the session's Obsidian note.

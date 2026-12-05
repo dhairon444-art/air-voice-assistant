@@ -441,7 +441,7 @@ final class ToolRunner {
         return ok("\(items.count) open reminders", ["reminders": out])
     }
 
-    /// Test hook (-JunoCleanupTest): delete reminders, events and Notes notes titled "AIR TEST..." only.
+    /// Test hook (-JunoCleanupTest): delete reminders, events and Notes notes titled "JUNO TEST..." only.
     private func cleanupTest() async throws -> Result {
         try await access(.reminder)
         let pred = store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: nil)
@@ -454,7 +454,7 @@ final class ToolRunner {
         let recent = Date().addingTimeInterval(-3 * 3600)
         func isTest(_ title: String?, _ created: Date?) -> Bool {
             let t = (title ?? "").lowercased()
-            return t.uppercased().hasPrefix("AIR TEST") || (exact.contains(t) && (created ?? .distantPast) > recent)
+            return t.uppercased().hasPrefix("JUNO TEST") || (exact.contains(t) && (created ?? .distantPast) > recent)
         }
         for r in rems where isTest(r.title, r.creationDate) { try store.remove(r, commit: true); n += 1 }
         try await access(.event)
@@ -463,8 +463,8 @@ final class ToolRunner {
             where isTest(e.title, e.creationDate) { try store.remove(e, span: .thisEvent, commit: true); n += 1 }
         let script = """
         tell application "Notes"
-          set c to count of (notes whose name starts with "AIR TEST")
-          if c > 0 then delete (notes whose name starts with "AIR TEST")
+          set c to count of (notes whose name starts with "JUNO TEST")
+          if c > 0 then delete (notes whose name starts with "JUNO TEST")
           return c
         end tell
         """
@@ -588,7 +588,7 @@ final class ToolRunner {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let url = dir.appendingPathComponent(title + ".md")
         let stamp = DateFormatter.localizedString(from: Date(), dateStyle: .medium, timeStyle: .short)
-        let tags = ((a["tags"] as? [String]) ?? ["air"]).map { $0.lowercased().replacingOccurrences(of: " ", with: "-") }
+        let tags = ((a["tags"] as? [String]) ?? ["juno"]).map { $0.lowercased().replacingOccurrences(of: " ", with: "-") }
         if FileManager.default.fileExists(atPath: url.path) {
             let h = try FileHandle(forWritingTo: url)
             defer { try? h.close() }
@@ -646,7 +646,7 @@ final class ToolRunner {
             h.write(Data("\n- \(stamp): \(content)\n".utf8))
             return ok("Added to \(safe)")
         }
-        let body = "---\ncreated: \(day.string(from: Date()))\ntags: [air, note]\n---\n# \(safe)\n\n"
+        let body = "---\ncreated: \(day.string(from: Date()))\ntags: [juno, note]\n---\n# \(safe)\n\n"
             + (append ? "- \(stamp): \(content)\n" : "\(content)\n") + "\n_Written by \(AssistantName.current) in Juno, \(stamp)._\n"
         try body.write(to: url, atomically: true, encoding: .utf8)
         return ok("Created the note \(safe) in your Obsidian vault")
