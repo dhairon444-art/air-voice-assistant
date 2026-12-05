@@ -660,8 +660,12 @@ enum EngineTasks {
 }
 
 enum AirPaths {
+    /// The engine's Python: Juno's venv (moved from Air's), else the path baked in at build time.
     static var python: String {
-        Bundle.main.object(forInfoDictionaryKey: "AirAriaPythonPath") as? String ??
-            FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Air/venv-smart/bin/python").path
+        if FileManager.default.fileExists(atPath: JunoPaths.python) { return JunoPaths.python }
+        if let p = Bundle.main.object(forInfoDictionaryKey: "AirAriaPythonPath") as? String, !p.isEmpty, !p.hasPrefix("__") {
+            return (p as NSString).expandingTildeInPath
+        }
+        return JunoPaths.python
     }
 }

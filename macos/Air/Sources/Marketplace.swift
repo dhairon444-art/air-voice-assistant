@@ -60,8 +60,7 @@ final class Marketplace: ObservableObject {
     /// A personality being tried for one conversation (not installed).
     @Published var trying: String?
 
-    static let dir = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent("Library/Application Support/Air/personalities")
+    static let dir = JunoPaths.support("personalities", isDirectory: true)
     private var loading = false
 
     private init() { load() }

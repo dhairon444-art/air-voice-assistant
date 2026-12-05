@@ -197,7 +197,7 @@ extension VoiceCatalog {
     }()
 
     static var cloneDir: URL {
-        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Air/voices", isDirectory: true)
+        JunoPaths.support("voices", isDirectory: true)
     }
 
     /// Clone voices made on this Mac (a clip plus a consent record).

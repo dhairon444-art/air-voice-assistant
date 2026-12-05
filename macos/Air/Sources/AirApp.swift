@@ -80,7 +80,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 try? await Task.sleep(nanoseconds: 3_000_000_000)
                 await store.complete(t.id)
                 note("completed from Juno: \(store.lastError ?? "ok")")
-                let u = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Air/test-sync.txt")
+                let u = JunoPaths.logs.appendingPathComponent("test-sync.txt")
                 try? log.write(to: u, atomically: true, encoding: .utf8)
             }
         }
@@ -88,7 +88,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             Task {
                 let r = await ToolRunner.shared.run(name: "assistant_cleanup_test", args: [:])
                 let line = "\(Date()) \(r["summary"] ?? r["error"] ?? "")\n"
-                let u = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Air/test-cleanup.txt")
+                let u = JunoPaths.logs.appendingPathComponent("test-cleanup.txt")
                 try? line.write(to: u, atomically: true, encoding: .utf8)
             }
         }
@@ -586,6 +586,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 @main
 struct AirMain {
     static func main() {
+        // Before anything reads settings or files: Air's settings and folders become Juno's (nothing deleted).
+        DefaultsMigration.run()
+        JunoPaths.migrate()
         let app = NSApplication.shared
         let delegate = AppDelegate()
         app.delegate = delegate

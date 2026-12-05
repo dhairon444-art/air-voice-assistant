@@ -28,7 +28,7 @@ from urllib.parse import parse_qs, quote, unquote, urlparse
 
 def _open_in_browser(url: str) -> None:
     """Open a link in the default browser. AIR_DRY_OPEN=1 (tests) only logs it."""
-    if os.environ.get("AIR_DRY_OPEN") == "1":
+    if (os.environ.get("JUNO_DRY_OPEN") or os.environ.get("AIR_DRY_OPEN")) == "1":
         print(f"DRYOPEN {url}", file=sys.stderr, flush=True)
         return
     subprocess.run(["/usr/bin/open", url], check=False, timeout=10)

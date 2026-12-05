@@ -23,7 +23,8 @@ from datetime import datetime
 from pathlib import Path
 from urllib.parse import quote, urlparse
 
-CONFIG = Path.home() / "Library" / "Application Support" / "Air" / "search.json"
+from air_common import support_dir  # noqa: E402
+CONFIG = support_dir() / "search.json"
 
 # Rough reputation by domain: used to order results, never to hide them.
 REPUTABLE = {

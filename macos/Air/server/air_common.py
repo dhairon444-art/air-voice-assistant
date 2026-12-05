@@ -13,6 +13,27 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+
+
+def env(name: str, default: str | None = None) -> str | None:
+    """JUNO_<name>, or the old AIR_<name> (still accepted), or the default."""
+    return os.environ.get("JUNO_" + name) or os.environ.get("AIR_" + name) or default
+
+
+def support_dir() -> Path:
+    """~/Library/Application Support/Juno (the app moves Air's folder there on first launch; Air's is used
+    while only it exists). JUNO_SUPPORT_DIR (or AIR_SUPPORT_DIR) overrides it for tests."""
+    if d := env("SUPPORT_DIR"):
+        return Path(d)
+    base = Path.home() / "Library" / "Application Support"
+    return base / "Air" if not (base / "Juno").exists() and (base / "Air").exists() else base / "Juno"
+
+
+def caches_dir() -> Path:
+    base = Path.home() / "Library" / "Caches"
+    return base / "Air" if not (base / "Juno").exists() and (base / "Air").exists() else base / "Juno"
+
+
 GAP_NEW_LINE_S = 3.0
 INDEX_NAME = "Air Index"
 

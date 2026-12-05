@@ -368,7 +368,7 @@ struct HabitsPage: View {
 extension HabitInfo {
     /// The engine's habits file, read directly when no conversation is open.
     static func loadSaved() -> [HabitInfo] {
-        let url = URL(fileURLWithPath: NSHomeDirectory() + "/Library/Application Support/Air/habits.json")
+        let url = JunoPaths.support("habits.json")
         guard let d = try? Data(contentsOf: url),
               let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
               let hs = j["habits"] as? [[String: Any]] else { return [] }

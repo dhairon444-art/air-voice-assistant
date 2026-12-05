@@ -41,7 +41,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlparse
 
-from air_common import SessionRecorder, call_app_tool, emit, ensure_vault, watch_parent, write_index
+from air_common import SessionRecorder, call_app_tool, caches_dir, emit, ensure_vault, env, support_dir, watch_parent, write_index
 from memory import (Memory, add_review_to_note, add_summary_to_note, build_summary_prompt, merge_profile, parse_json_object,
                     transcript_of)
 from web_tools import Connectivity, WebSession
@@ -466,13 +466,13 @@ def main() -> None:
     TOOL_START = getattr(tokenizer, "tool_call_start", None) or "<tool_call>"
 
     memory = Memory(vault)
-    support_dir = Path(os.environ.get("AIR_SUPPORT_DIR") or (Path.home() / "Library/Application Support/Air"))   # tests use their own
+    support_dir = support_dir()   # tests use their own
     asst_mem = asst.AssistantMemory(support_dir / "assistant.json")
     from day import Day, feeling as feeling_in
     day_box = Day(support_dir, vault, ASSISTANT_NAME["v"])
     # Speech speed (0.5-2x), set by voice ("speak faster", "speed 1.5"); remembered between launches.
     from voice_packs import PackVoices, pack_of
-    packs = PackVoices(Path(os.environ.get("AIR_SUPPORT_DIR") or (Path.home() / "Library/Application Support/Air")), emit)
+    packs = PackVoices(support_dir(), emit)
     PACKS_BOX["packs"] = packs
 
     def tts_pcm(text_: str, v_: str, speed_: float = 1.0):
@@ -483,7 +483,7 @@ def main() -> None:
         for r_ in ensure_tts().generate(text_, voice=v_, lang_code=v_[0], speed=speed_):
             yield np.array(r_.audio).reshape(-1)
 
-    speed_file = Path(os.environ.get("AIR_SUPPORT_DIR") or (Path.home() / "Library/Application Support/Air")) / "speech.json"
+    speed_file = support_dir() / "speech.json"
     try:
         speed_box = {"v": max(0.5, min(2.0, float(json.loads(speed_file.read_text()).get("speed", 1.0))))}
     except Exception:
@@ -588,7 +588,7 @@ def main() -> None:
     # Persistent prompt cache: the primed system prompt's KV cache on disk (~0.9 GB for the 4B), so a
     # launch loads it in under a second instead of re-processing ~6k tokens (~20 s on an M4). Keyed by
     # brain; the file sharing the longest token prefix is loaded and only the differing tail is processed.
-    pc_dir = Path(os.environ.get("AIR_PROMPT_CACHE_DIR") or (Path.home() / "Library/Caches/Air/prompt"))   # tests use their own
+    pc_dir = Path(env("PROMPT_CACHE_DIR") or (caches_dir() / "prompt"))   # tests use their own
     pc_key = (re.sub(r"[^A-Za-z0-9]+", "_", args.llm.split("/")[-1]) + ("-chat" if args.chat else "")
               + ("-d" + re.sub(r"[^A-Za-z0-9]+", "_", args.draft.split("/")[-1]) if draft is not None else ""))
     PC_CAP = (4 if args.thinker else 2) * 1024 ** 3   # the thinker keeps its own file too
@@ -676,7 +676,7 @@ def main() -> None:
     t_prime = time.time()
     last_persona = {"text": args.text_prompt.strip() or assistant_persona(ASSISTANT_NAME["v"])}
     # The longest step: estimate it from the speed measured on this Mac last time (honest, not faked).
-    rate_file = Path.home() / "Library/Application Support/Air/prime_rate.json"
+    rate_file = support_dir() / "prime_rate.json"
     try:
         rate = float(json.loads(rate_file.read_text()).get(args.llm, 250.0))
     except Exception:
@@ -884,7 +884,7 @@ def main() -> None:
     brains: dict = {"thinker": None, "heavy": None}
     from cloud import CloudBrain, display_name, parse_ref, plain_history
     heavy_cloud = parse_ref(args.heavy)
-    cloud_key = os.environ.pop(f"AIR_CLOUD_KEY_{heavy_cloud[0].upper()}", "") if heavy_cloud else ""
+    cloud_key = (os.environ.pop(f"JUNO_CLOUD_KEY_{heavy_cloud[0].upper()}", "") or os.environ.pop(f"AIR_CLOUD_KEY_{heavy_cloud[0].upper()}", "")) if heavy_cloud else ""
     if heavy_cloud and not cloud_key:
         emit("STATUS", f"heavy brain {args.heavy}: no key, so it stays off")
         heavy_cloud = None
@@ -1353,7 +1353,7 @@ def main() -> None:
 
         def run_skill(skill: str, text_: str) -> dict:
             """Run an installed skill (a Fabric pattern) on text, the last page or the last research."""
-            path = Path.home() / "Library/Application Support/Air/personalities/skills.json"
+            path = support_dir() / "personalities/skills.json"
             try:
                 skills = json.loads(path.read_text())
             except Exception:
@@ -1968,7 +1968,7 @@ def main() -> None:
                 if think_text and show["on"]:
                     recorder.thinking.append((time.strftime("%H:%M:%S"), "reasoning", "".join(think_text).strip()[:4000]))
                 think_text.clear()
-                if os.environ.get("AIR_DEBUG_GEN") == "1":
+                if env("DEBUG_GEN") == "1":
                     emit("GEN", repr(full[:400]))
                 # Parse calls from the answer only: a call drafted inside the reasoning is not a call.
                 answer = re.sub(r"<think>.*?</think>|<\|channel>.*?<channel\|>", "", full, flags=re.S)
@@ -2235,7 +2235,7 @@ def main() -> None:
                             if not plan_nudged:
                                 plan_nudged = True
                                 emit("TOOLCALL", f"nudge: announced instead of acting: {reply_text[:120]!r}")
-                                if os.environ.get("AIR_DEBUG_GEN") == "1":
+                                if env("DEBUG_GEN") == "1":
                                     emit("GEN", f"nudged reply (len {len(reply_text)}, shown {len(shown)}): {reply_text[-300:]!r}")
                                 trace("act", "Described the action instead of doing it: asked to act now")
                                 messages.append({"role": "assistant", "content": reply_text})

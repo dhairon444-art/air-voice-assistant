@@ -4,10 +4,29 @@ import SwiftUI
 
 /// API keys live in the login Keychain only (never in defaults, files, logs or the repo).
 enum Keychain {
-    static let service = "com.air.cloud"
+    static let service = "com.juno.cloud"
+    /// Air's entries: read (and copied to Juno's service) when Juno's is missing; kept until the owner removes them.
+    static let legacyService = "com.air.cloud"
 
     static func get(_ account: String) -> String? {
-        let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+        if let v = read(service, account) { return v }
+        guard let v = read(legacyService, account) else { return nil }
+        if write(service, account, v), read(service, account) == v {
+            FileHandle.standardError.write(Data("Juno: copied the \(account) key to the Juno Keychain entry (Air's kept)\n".utf8))
+        }
+        return v
+    }
+
+    /// Writes Juno's entry and keeps Air's in step, so an older build still finds the same key.
+    @discardableResult
+    static func set(_ account: String, _ value: String) -> Bool {
+        let ok = write(service, account, value)
+        if read(legacyService, account) != nil { _ = write(legacyService, account, value) }
+        return ok
+    }
+
+    private static func read(_ svc: String, _ account: String) -> String? {
+        let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: svc,
                                 kSecAttrAccount as String: account, kSecReturnData as String: true,
                                 kSecMatchLimit as String: kSecMatchLimitOne]
         var out: CFTypeRef?
@@ -15,9 +34,8 @@ enum Keychain {
         return String(data: d, encoding: .utf8)
     }
 
-    @discardableResult
-    static func set(_ account: String, _ value: String) -> Bool {
-        let base: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+    private static func write(_ svc: String, _ account: String, _ value: String) -> Bool {
+        let base: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: svc,
                                    kSecAttrAccount as String: account]
         SecItemDelete(base as CFDictionary)
         guard !value.isEmpty else { return true }

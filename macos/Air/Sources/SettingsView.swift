@@ -320,8 +320,7 @@ struct SearchBackendSection: View {
             }
         }
     }
-    static let url = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent("Library/Application Support/Air/search.json")
+    static let url = JunoPaths.support("search.json")
 
     @State private var backend: Backend = .duckduckgo
     @State private var searxURL = ""
@@ -545,8 +544,7 @@ struct ScreenAwarenessSection: View {
 struct AssistantSettings: View {
     @ObservedObject var store = AssistantStore.shared
     @State private var rules: [String] = []
-    private static let rulesURL = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent("Library/Application Support/Air/assistant.json")
+    private static let rulesURL = JunoPaths.support("assistant.json")
 
     var body: some View {
         Form {

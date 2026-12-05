@@ -37,19 +37,12 @@ final class ModelProcess: ObservableObject {
     private var logHandle: FileHandle?
 
     static let logURL: URL = {
-        let dir = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Logs/Air", isDirectory: true)
+        let dir = JunoPaths.logs
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir.appendingPathComponent("server.log")
     }()
 
-    var pythonPath: String {
-        if let fromPlist = Bundle.main.object(forInfoDictionaryKey: "AirAriaPythonPath") as? String,
-           !fromPlist.isEmpty, !fromPlist.hasPrefix("__") {
-            return (fromPlist as NSString).expandingTildeInPath
-        }
-        return NSHomeDirectory() + "/Library/Application Support/Air/venv-smart/bin/python"
-    }
+    var pythonPath: String { AirPaths.python }
 
     /// The model running in typed Chat mode (nil: the voice engine is running).
     @Published private(set) var chatModel: String?
@@ -90,6 +83,11 @@ final class ModelProcess: ObservableObject {
         env["HF_DATASETS_OFFLINE"] = "1"
         env["HF_HUB_DISABLE_TELEMETRY"] = "1"
         env["DO_NOT_TRACK"] = "1"
+        // Juno's folders (moved from Air's on first launch): the engine uses the same ones.
+        if env["JUNO_SUPPORT_DIR"] == nil && env["AIR_SUPPORT_DIR"] == nil { env["JUNO_SUPPORT_DIR"] = JunoPaths.support.path }
+        if env["JUNO_PROMPT_CACHE_DIR"] == nil && env["AIR_PROMPT_CACHE_DIR"] == nil {
+            env["JUNO_PROMPT_CACHE_DIR"] = JunoPaths.caches.appendingPathComponent("prompt", isDirectory: true).path
+        }
         // The cloud key (Keychain) goes to the engine only when a cloud heavy brain is chosen; the
         // engine removes it from its environment at start and never logs it.
         if let ref = CloudRef(UserDefaults.standard.string(forKey: ModelRole.heavy.key) ?? ""),
