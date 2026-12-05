@@ -7,8 +7,8 @@ import SwiftUI
 struct IconRail: View {
     @EnvironmentObject var ui: UIState
     private let items: [(Tab, String, String)] = [
-        (.talk, "waveform", "Talk (⌘1)"), (.day, "checklist", "Day (⌘2)"),
-        (.journal, "book.closed", "Journal (⌘3)"), (.history, "clock.arrow.circlepath", "History (⌘4)"),
+        (.talk, "waveform", "Talk (⌘1)"), (.day, "checklist", "Day (⌘2)"), (.calendar, "calendar", "Calendar (⌘3)"),
+        (.journal, "book.closed", "Journal (⌘4)"), (.history, "clock.arrow.circlepath", "History (⌘5)"),
     ]
     var body: some View {
         VStack(spacing: 6) {

@@ -402,6 +402,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSApp.orderFrontStandardAboutPanel(options: [.applicationName: "Juno", .credits: credits])
         NSApp.activate(ignoringOtherApps: true)
     }
+    @objc func showCalendar() { ui.tab = .calendar; showMain() }
     @objc func showDay() { ui.tab = .day; showMain() }
     @objc func toggleTalking() { ui.tab = .talk; showMain(); web.toggle() }
     @objc func togglePause() { web.orbAction() }
@@ -661,8 +662,9 @@ struct JunoMain {
         let view = NSMenu(title: "View")
         view.addItem(item("Talk", #selector(AppDelegate.showTalk), "1", target: d))
         view.addItem(item("Day", #selector(AppDelegate.showDay), "2", target: d))
-        view.addItem(item("Journal", #selector(AppDelegate.showJournal), "3", target: d))
-        view.addItem(item("History", #selector(AppDelegate.showHistory), "4", target: d))
+        view.addItem(item("Calendar", #selector(AppDelegate.showCalendar), "3", target: d))
+        view.addItem(item("Journal", #selector(AppDelegate.showJournal), "4", target: d))
+        view.addItem(item("History", #selector(AppDelegate.showHistory), "5", target: d))
         view.addItem(item("Day and Habits", #selector(AppDelegate.showDay), "a", [.command, .shift], target: d))
         view.addItem(.separator())
         view.addItem(item("Show Thinking", #selector(AppDelegate.toggleThinking), "t", [.command, .option], target: d))
